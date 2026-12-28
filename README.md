@@ -6,7 +6,7 @@ An animated guide that solves your own 3x3 cube with you, one turn at a time. Pl
 1. Publish this folder with GitHub Pages (repository Settings, Pages, Deploy from a branch, `main`, `/ (root)`).
 2. Open the page in Safari, tap Share, then Add to Home Screen.
 
-After an update, open the app twice: the first time fetches the new version, the second shows it.
+When there's an update, the app fetches it as it opens and reloads itself once. The version number is in the corner of the first screen. For each release, raise the number in both `sw.js` and `js/app.js`.
 
 ## Files
 - `js/cube.js` the cube, its turns, and the checks for impossible cubes

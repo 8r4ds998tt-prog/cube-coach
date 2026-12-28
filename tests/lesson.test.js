@@ -24,5 +24,6 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
   });
   if (!C.isSolved(st)) fail('not solved', route);
 }
+const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'); if (/cube-coach-(\d+)/.exec(read('sw.js'))[1] !== /VERSION = (\d+)/.exec(read('js/app.js'))[1]) fail('version numbers differ', 'sw.js and js/app.js');
 if (long.length > 135) fail('too long to read at a glance', long);
 console.log(bad ? why : `${beats} beats checked over ${N} cubes, longest ${long.length} letters, ${Object.keys(seen).length} instructions used`, bad ? `${bad} failures` : '0 failures'); process.exitCode = bad ? 1 : 0;

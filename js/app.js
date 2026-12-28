@@ -1,5 +1,6 @@
 {
   const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id), q = s => document.querySelector(s);
+  const VERSION = 5; // the same number as in sw.js
   const KEY = 'cube-coach-1', FACE_ORDER = [2, 1, 5, 4, 0, 3]; // front, right, back, left, top, bottom
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private browsing: just don't remember */ } } };
 
@@ -473,6 +474,10 @@
 
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { view.draw(); aimView.draw(); });
   new MutationObserver(() => { view.draw(); aimView.draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  $('ver').textContent = `Version ${VERSION}`;
   homeView();
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) {
+    // look for a new version on opening, and on coming back to the first screen of an app that was left open
+    navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'home') r.update().catch(() => {}); })).catch(() => {});
+  }
 }
