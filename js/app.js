@@ -1,6 +1,6 @@
 {
   const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id), q = s => document.querySelector(s);
-  const VERSION = 14; // the same number as in sw.js
+  const VERSION = 15; // the same number as in sw.js
   const KEY = 'cube-coach-1', FACE_ORDER = [2, 1, 5, 4, 0, 3]; // front, right, back, left, top, bottom
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private browsing: just don't remember */ } } };
 
@@ -209,6 +209,19 @@
   });
   const kindsButton = '<button data-act="kinds" class="show">What are edges, corners and centres?</button>';
   function kindsSheet() { openSheet(head('The three kinds of piece') + kinds()); const v = drawKinds($('sheetBody')); sheet.addEventListener('close', () => v.forEach(x => x.ro.disconnect()), { once: true }); }
+  // with the top edges matched, none, one or all four corners are in place, never two: two that look right means the others are only twisted
+  function twoSheet() {
+    const cents = SIDES.map(cent), own = learn?.ret?.own, pics = [[C.solvedState(cents), 'Exactly right'], [Cases.goal('yplace', cents), 'In place, but twisted']];
+    openSheet(`${head('Two corners match')}<p>Then all four are almost certainly in place, and the other two only need twisting. You don’t need any more turns in this stage.</p>
+      <h3>Check the other two</h3><p>Look only at their colours, not which way round they are. Each one should have the same three colours as the three sides it touches.</p>
+      <div class="cases">${pics.map(([, name], i) => `<figure class="case"><canvas data-two="${i}" aria-hidden="true"></canvas><figcaption>${name}</figcaption></figure>`).join('')}</div>
+      ${own ? '' : `<div class="stack"><button data-learn="${learn.si + 1}" class="go">They’re only twisted. Go to Finish</button></div>`}
+      <h3>If their colours are wrong</h3><p>${rich('Check that all four side stickers of the {Y} cross still match their centres. If they don’t, turn the top until they do, then compare the corners again.')}</p>
+      <p>If the sides do match and two corners are still in each other’s places, that can’t happen by turning. A piece has come out and gone back in the wrong place. Enter your cube and I’ll check it.</p>
+      ${own ? '' : '<div class="stack"><button data-act="new">Enter my cube</button></div>'}`);
+    const v = pics.map(([state], i) => new CubeView($('sheetBody').querySelector(`[data-two="${i}"]`), COLOURS, { state, glow: [{ piece: C.at(state, 'UFR') }], shadow: false, letters: S.letters, scale: 1.1 }));
+    sheet.addEventListener('close', () => v.forEach(x => x.ro.disconnect()), { once: true });
+  }
   // the middle row's two sets of turns, side by side
   const wayOf = x => (x.moves.find(m => m.kind === 'alg').m === 'U' ? 'right' : 'left');
   const wayButton = (way, words) => `<button data-way="${way}">${words} ${way}</button>`;
@@ -415,7 +428,7 @@
     const base = SIDES.map(cent), names = l => l.map(n => chip(n, true)).join(' and ');
     if (K === Cases.STAGE.yplace) { // the four corners, or none
       const one = (key, on, big, small) => `<button data-pick="${key}" aria-pressed="${on}"><strong>${big}</strong><small>${small}</small></button>`;
-      return `<div class="picks">${[0, 1, 2, 3].map(k => one(`0:${k}`, now === 0 && k === (learn.picks?.[0] || 0), names(K.list[0].corner(spun(base, k))), 'The corner where they meet')).join('')}${one('1:0', now === 1, 'None of them', 'No corner is in place')}</div>`;
+      return `<div class="picks">${[0, 1, 2, 3].map(k => one(`0:${k}`, now === 0 && k === (learn.picks?.[0] || 0), names(K.list[0].corner(spun(base, k))), 'The corner where they meet')).join('')}${one('1:0', now === 1, 'None of them', 'No corner is in place')}<button data-act="two"><strong>Two of them</strong><small>See what that means</small></button></div>`;
     }
     return `<div class="picks">${K.jumps.flatMap(([, i]) => (i ? [0, 1] : [0, 1, 2, 3]).map(k => { const x = spun(base, k), sw = K.list[i].swapped(x); return `<button data-pick="${i}:${k}" aria-pressed="${i === now && k === (learn.picks?.[i] || 0)}"><strong>${names(sw)}</strong><small>${[1, 2, 4, 5].map(f => x[f]).filter(n => !sw.includes(n)).map((n, j) => (j ? nameOf(n) : cap(nameOf(n)))).join(' and ')} match</small></button>`; })).join('')}</div>`;
   }
@@ -508,7 +521,7 @@
     fixed: () => { S.cube = problems.fixable.state.slice(); problems = null; S.scramble = null; routes(S.cube); },
     example: () => startExample(), wayback: wayBack,
     voice: () => { S.voice = !S.voice; toldTick = null; if (!S.voice) hush(); show(); },
-    steps: stepsSheet, lost: lostSheet, kinds: kindsSheet, routes: () => routes(S.start),
+    steps: stepsSheet, lost: lostSheet, kinds: kindsSheet, two: twoSheet, routes: () => routes(S.start),
     rescan: () => {
       // offer the expected position, held the way the entry screen asks for it
       const front = S.start[22]; let st = tick().st;
@@ -519,9 +532,9 @@
   };
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.act) { if (d.act !== 'close' && sheet.open && !['steps', 'lost', 'kinds'].includes(d.act)) sheet.close(); ACT[d.act](); }
+    if (d.act) { if (d.act !== 'close' && sheet.open && !['steps', 'lost', 'kinds', 'two'].includes(d.act)) sheet.close(); ACT[d.act](); }
     else if (d.go !== undefined) { if (sheet.open) sheet.close(); jump(+d.go); }
-    else if (d.learn !== undefined) openLearn(d.route || learn.route, +d.learn);
+    else if (d.learn !== undefined) { if (sheet.open) sheet.close(); openLearn(d.route || learn.route, +d.learn); }
     else if (d.case !== undefined) openCase(+d.case);
     else if (d.snag) { startExample(d.snag); $('body').scrollTop = 0; }
     else if (d.jump) goWay(+d.jump);

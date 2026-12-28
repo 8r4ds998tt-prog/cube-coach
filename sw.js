@@ -1,7 +1,7 @@
 // Keeps a copy of the app on the device so it opens quickly and with no signal. Each version is saved as one complete set and
 // never changed afterwards, so old and new files can't get mixed. When a new set is ready, any open page is reloaded once to show it.
 // For every release, raise the number here and VERSION in js/app.js together, or nobody will get it.
-const NAME = 'cube-coach-14';
+const NAME = 'cube-coach-15';
 const FILES = ['./', 'index.html', 'app.css', 'js/cube.js', 'js/solver.js', 'js/words.js', 'js/cases.js', 'js/lesson.js', 'js/view.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 // for about ten minutes after a release GitHub can still hand out old files; asking for them by version number gets round that
 self.addEventListener('install', e => e.waitUntil((async () => {

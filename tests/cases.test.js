@@ -141,6 +141,13 @@ for (const id of ['ycross', 'eo']) Cases.STAGE[id].jumps.forEach(([name, i]) => 
     if (!C.isSolved(globalThis.Solver.solve(s, 'daisy').stages.flatMap(g => g.steps).flatMap(x => x.moves).reduce((q, v) => C.apply(q, v.m), s))) wrong('corner picture is not a real cube', k);
   }
   if (corners.size !== 4) wrong('some corners are missing');
+  { // with everything else done, none, one or all four top corners can be in place, never two, and two exactly right means all four are in place
+    const S0 = C.solvedState(), seen = new Map([[S0.join(), S0]]), q = [S0], T = 'U ' + "R' D' R D ".repeat(2) + "U' " + "R' D' R D ".repeat(4), back = { '': '', y: "y'", y2: 'y2', "y'": 'y' };
+    const gens = Object.keys(back).flatMap(h => [one.alg, T.trim()].map(x => `${h} ${x} ${back[h]}`.trim()));
+    while (q.length) { const s = q.pop(); for (const g of gens) { const x = C.applyAll(s, g), k = x.join(); if (!seen.has(k)) { seen.set(k, x); q.push(x); } } }
+    const bad = [...seen.values()].filter(s => { const n = placed(s).split(',').filter(Boolean).length, right = UC.filter(k => C.at(s, k).join() === C.at(S0, k).join()).length; return ![0, 1, 4].includes(n) || right > 1 && n !== 4; });
+    if (seen.size !== 324 || bad.length) wrong('two corners in place', seen.size, bad.length);
+  }
   Cases.STAGE.ytwist.jumps.forEach(([name, i]) => { const x = Cases.list('ytwist')[i], s = Cases.start('ytwist', x, cent); if (C.at(s, 'UFR')[name === 'Faces you' ? 1 : 2] !== 0 || C.at(C.applyAll(s, x.alg), 'UFR')[0] !== 0 || C.parse(x.alg).length !== x.reps * 4) wrong('ytwist', name); });
   console.log('buttons for the later stages checked');
 }

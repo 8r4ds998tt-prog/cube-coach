@@ -44,7 +44,7 @@
     yplace: {
       name: 'Top corners', title: 'Put the top corners in place', goal: 'Get each corner to its own spot. It can still be twisted.',
       look: 'For each corner, compare its three colours with the three sides it touches. Ignore which way round it is.',
-      snags: [['No corner is in place', 'Do the turns once from anywhere. That puts one right.', /^No corner/], ['One corner is in place', 'Keep it at the front-right and do the turns once or twice more.', /^Keep the good corner/]],
+      snags: [['No corner is in place', 'Do the turns once from anywhere. That puts one right.', /^No corner/], ['One corner is in place', 'Keep it at the front-right and do the turns once or twice more.', /^Keep the good corner/], ['Two corners look right and two don’t', 'Then all four are in place, and the other two are only twisted. Check they have the same three colours as the sides they touch, then go on to Finish.']],
     },
     ytwist: {
       name: 'Finish', title: 'Twist the last corners', goal: 'Turn each corner until {Y} faces up. Then you’re done.',
