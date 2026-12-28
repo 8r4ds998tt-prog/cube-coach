@@ -1,6 +1,6 @@
 {
   const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id), q = s => document.querySelector(s);
-  const VERSION = 20; // the same number as in sw.js
+  const VERSION = 21; // the same number as in sw.js
   const KEY = 'cube-coach-1', FACE_ORDER = [2, 1, 5, 4, 0, 3]; // front, right, back, left, top, bottom
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private browsing: just don't remember */ } } };
 
@@ -336,7 +336,7 @@
     const up = !!space && !['DFR', 'DFL', 'DBL', 'DBR'].some(k => C.same(C.slot[k], space)), inside = !!space && C.same(C.slot[at], space);
     if (out ? at[0] === 'U' && safe : inside && !up && isHome(st, at) && safe) return { won: true, say: out ? 'You got it out! Now it can go in the normal way.' : `You did it! That corner’s home, in ${plural(n)}.` };
     if (!trial.past.length) return { say: out ? 'Your go! This corner is stuck. Can you lift it out to the top?' : 'Your go! Can you put this corner in its space? Your real cube stays as it is.' };
-    if (out) return { say: at[0] === 'U' ? 'It’s on top. Now put the {W} layer back together underneath it.' : 'Keep going. Get that corner up to the top.' };
+    if (out) return { say: at[0] === 'U' ? 'It’s on top. Move it out of the way, then put the {W} layer back together.' : !safe ? 'The {W} layer has come apart for a moment. Put it back together, or undo.' : at === 'DFR' ? 'It’s at the front-right. Now lift it up to the top.' : 'First turn the whole cube until that corner is at the front-right.' };
     if (inside) return up ? { say: 'It’s in its space. Now lower it back down.' } : isHome(st, at) ? { bad: true, say: 'Oh no! That corner’s home, but something else has moved. Undo a few turns.' } : { bad: true, say: 'Oh no! It’s in its space, but {W} isn’t underneath. Undo a few turns and try another way.' };
     if (up) return { say: 'The space is up. Now slide the corner in.' };
     if (!safe) return { say: 'The {W} layer has come apart for a moment. Put it back together, or undo.' };
