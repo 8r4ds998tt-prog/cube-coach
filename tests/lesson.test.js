@@ -35,6 +35,10 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
         if (/^Three turns|^Use the turns/.test(b.say) && !C.same(C.at(s, low), p)) fail(tag + ': not at the front-right', b.say);
         if (/stays on top/.test(b.say) && !up || /is on top now/.test(b.say) && !up || /swings out/.test(b.say) && !C.same(C.at(s, 'UFR'), p)) fail(tag + ': not lifted out', b.say);
       }
+      if (g.id === 'middle' && !x.out && b.at === 0) { // the edge to skip and the edge to use, sticker by sticker
+        const e = ['UF', 'UR', 'UB', 'UL'].map(k => C.at(s, k)).find(e => C.same(e, b.glow[0].piece)), nums = [...b.say.matchAll(/\{(\d)\}/g)].map(q => +q[1]), skip = /skip it/.test(b.say); told['middle ' + (skip ? 'skip' : 'use')] = 1;
+        if (!e || (skip ? !(e[/on top/.test(b.say) ? 0 : 1] === s[4]) : e.includes(s[4]) || nums.join() !== e.join() || !C.same(e, x.focus[0]))) fail('middle: wrong about which edge to use', b.say);
+      }
       if (g.id === 'corners' && !x.out) {
         const p = x.focus[0], up = ['UFR', 'UFL', 'UBL', 'UBR'].find(k => C.same(C.at(s, k), p)), held = C.same([3, s[22], s[13]], p);
         if (/you’re holding the cube the right way/.test(b.say) && !held) fail('corners: not held the right way', b.say);
@@ -49,6 +53,6 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
   if (!C.isSolved(st)) fail('not solved', route);
 }
 const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'); if (/cube-coach-(\d+)/.exec(read('sw.js'))[1] !== /VERSION = (\d+)/.exec(read('js/app.js'))[1]) fail('version numbers differ', 'sw.js and js/app.js');
-if (N >= 100 && Object.keys(told).length < 8) fail('some stuck-piece explanations never came up', Object.keys(told));
+if (N >= 100 && Object.keys(told).length < 10) fail('some stuck-piece explanations never came up', Object.keys(told));
 if (long.length > 135) fail('too long to read at a glance', long);
 console.log(bad ? why : `${beats} beats checked over ${N} cubes, longest ${long.length} letters, ${Object.keys(seen).length} instructions used`, bad ? `${bad} failures` : '0 failures'); process.exitCode = bad ? 1 : 0;

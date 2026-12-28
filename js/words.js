@@ -29,7 +29,7 @@
     middle: {
       name: 'Middle', title: 'Fill the middle row', goal: 'Put four edges into the middle row, so the bottom two layers are done.',
       look: 'Look for edges on top with no {Y} on them. Those belong in the middle row.',
-      snags: [['Every edge on top has {Y}, but the middle isn’t finished', 'One is stuck in the middle row. The same eight turns knock it out to the top, and then it goes in the normal way.', 'stuck'], ['An edge is in its own slot but flipped', 'You can’t flip it where it is. Do the eight turns once to take it out, and once more to put it back in the right way round.']],
+      snags: [['Every edge on top has {Y}, but the middle isn’t finished', 'One is stuck in the middle row. The same eight turns bring it up to the top, and then it goes in the normal way.', 'stuck'], ['An edge is in its own slot but flipped', 'You can’t flip it where it is. Do the eight turns once to take it out, and once more to put it back in the right way round.']],
     },
     ycross: {
       name: 'Top cross', title: 'Make the {Y} cross', goal: 'Get all four top edges showing {Y}. The corners don’t matter yet.',

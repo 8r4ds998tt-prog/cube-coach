@@ -39,7 +39,7 @@
     daisy: {
       steps: [
         'Hold the cube with the {Y} centre on top.',
-        'Find an edge with {W} on it. Edges are the pieces with two colours. Turn the whole cube until that edge is at the front.',
+        'Find an edge with {W} on it. An edge is a piece with two stickers. Turn the whole cube until that edge is at the front.',
         'Find the picture below that looks like yours, and do its turns. If there’s already a petal where the new one will land, turn the top first to move it away.',
         'Do the same until there are four petals. Ignore every other sticker for now.',
       ],
@@ -86,10 +86,10 @@
       ],
     },
     corners: {
-      // two pictures under the third instruction, as turns of the top from the right place
-      show: { step: 2, pics: [['Yes: it’s above the line', ''], ['Not yet: keep turning the top', 'U']] },
+      show: { step: 3, pics: cent => [['Yes: it’s above the line', ''], ['Not yet: keep turning the top', 'U']].map(([name, turn]) => ({ name, state: applyAll(start('corners', STAGE.corners.list[0], cent), turn), glow: [{ piece: [cent[3], cent[2], cent[1]] }, { centre: cent[2] }, { centre: cent[1] }, { line: [cent[2], cent[1]] }] })) },
       steps: [
-        'Keep the {Y} centre on top. Find a corner in the top layer with {W} on it. If there are none, one is stuck on the bottom, so lift it out first.',
+        'Keep the {Y} centre on top. Look at the four corners in the top layer. A corner is a piece with three stickers. Find one with {W} on it.',
+        'If none of them have {W} but the bottom isn’t finished, a {W} corner is stuck down there. Lift it out to the top first.',
         'Look at the corner’s other two colours, and find the two centres that match them. Turn the whole cube until one of those centres faces you and the other is on your right.',
         'Turn the top until the corner is at the front-right, above the line where those two sides meet.',
         'See which way its {W} sticker points and pick that picture. Then do the same for the other corners.',
@@ -103,8 +103,10 @@
       ],
     },
     middle: {
+      show: { step: 0, pics: cent => [['Use it: no {Y}', 1, 2], ['Skip it: {Y} on top', 0, 2], ['Skip it: {Y} on the side', 2, 0]].map(([name, up, side]) => { const state = goal('corners', cent); state[slot.UF[0]] = cent[up]; state[slot.UF[1]] = cent[side]; return { name, state, glow: [{ piece: [cent[up], cent[side]] }] }; }) },
       steps: [
-        'Find an edge on top with no {Y} on it. If there are none, one is stuck in the middle row, so knock it out first.',
+        'Pick one of the four edges in the top layer. Check the sticker on top, then the one on the side. If either is {Y}, skip it and check the next edge. If neither is, use that one.',
+        'If you had to skip all four but the middle row isn’t finished, the edge you need is already in that row, in the wrong place or the wrong way round. Bring it up to the top first.',
         'Turn the top until the edge’s side sticker matches the centre below it. Hold that side towards you.',
         'Look at the edge’s top sticker. It matches the centre on your left or on your right, and that tells you which picture to use.',
         'Do the same until the middle row is full.',
@@ -113,7 +115,7 @@
       list: [
         { name: 'Top colour is on your right', when: 'The edge’s top sticker matches the centre on your right.', alg: RIGHT, only: ['FR'] },
         { name: 'Top colour is on your left', when: 'The edge’s top sticker matches the centre on your left.', alg: LEFT, only: ['FL'] },
-        { name: 'Stuck in the middle row', stuck: true, when: 'Every edge on top has {Y}, but one in the middle row is flipped or in the wrong place. Hold it at the front-right and knock it out.', alg: RIGHT, rest: 'U2 ' + RIGHT, only: ['FR'], after: AGAIN },
+        { name: 'Stuck in the middle row', stuck: true, when: 'Every edge on top has {Y}, but one in the middle row is flipped or in the wrong place. Hold it at the front-right and bring it up to the top.', alg: RIGHT, rest: 'U2 ' + RIGHT, only: ['FR'], after: AGAIN },
       ],
     },
     ycross: {
@@ -226,8 +228,8 @@
   const WALK = {
     daisy: [2, 'Bring it up next to the {Y} centre, {W} side up. If there’s a petal in the way, turn the top first.'],
     direct: [3, 'Do the turns that drop it in under its own centre. Then do the same for the other edges.'],
-    corners: [3, 'See which way its {W} sticker points, and do the turns for that. Then do the same for the other corners.'],
-    middle: [2, 'Look at the edge’s top sticker. It matches the centre on your left or on your right, and that tells you which way to send it.'],
+    corners: [4, 'See which way its {W} sticker points, and do the turns for that. Then do the same for the other corners.'],
+    middle: [3, 'Look at the edge’s top sticker. It matches the centre on your left or on your right, and that tells you which way to send it.'],
     ycross: [1, 'If all four are {Y}, this stage is done. If not, turn the top until the L or the line is the right way round.'],
     yedges: [2, 'If not, stop when two match. Hold them at the back and the right, then do the turns.'],
     pairs: [3, 'Do the turns that join the pair and slot it in. Then do the same for the other three pairs.'],

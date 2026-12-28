@@ -198,6 +198,17 @@
     const groups = []; x.moves.forEach((m, i) => { const last = groups[groups.length - 1], size = x.reps ? 4 : 99; if (last && last.kind === m.kind && last.ids.length < size) last.ids.push(i); else groups.push({ kind: m.kind, ids: [i] }); });
     return `<div class="seq">${groups.map(q => `<span class="${q.kind === 'setup' ? 'set' : ''}">${q.ids.map(btn).join('')}</span>`).join('')}</div>`;
   }
+  // the three kinds of piece: each picture colours in all of one kind and lights up one of them
+  const KINDS = [['Centre', '1 sticker', [], { centre: 2 }], ['Edge', '2 stickers', C.EDGES, { piece: [0, 2] }], ['Corner', '3 stickers', C.CORNERS, { piece: [0, 1, 2] }]];
+  const kinds = () => `<div class="cases three">${KINDS.map(([name, n], i) => `<figure class="case"><canvas data-kind="${i}" aria-hidden="true"></canvas><figcaption>${name}<small>${n}</small></figcaption></figure>`).join('')}</div>
+    <p><strong>Centres</strong> never swap places, so the centre tells you what colour that whole side will be. <strong>Edges</strong> sit between two corners, and there are twelve. <strong>Corners</strong> are the eight points of the cube.</p>
+    <p>The stickers on a piece always move together. “An edge with ${chip(cent(3))} on it” means that one of its two stickers is ${chip(cent(3))}.</p>`;
+  const drawKinds = box => [...box.querySelectorAll('[data-kind]')].map(cv => {
+    const [, , slots, g] = KINDS[cv.dataset.kind], cents = SIDES.map(cent), on = new Set(slots.flatMap(n => C.slot[n])), solved = C.solvedState(cents);
+    return new CubeView(cv, COLOURS, { state: solved.map((c, i) => (slots.length ? on.has(i) : i % 9 === 4) ? c : null), glow: [g.piece ? { piece: g.piece.map(f => cents[f]) } : { centre: cents[g.centre] }], shadow: false, letters: S.letters, scale: 1.1 });
+  });
+  const kindsButton = '<button data-act="kinds" class="show">What are edges, corners and centres?</button>';
+  function kindsSheet() { openSheet(head('The three kinds of piece') + kinds()); const v = drawKinds($('sheetBody')); sheet.addEventListener('close', () => v.forEach(x => x.ro.disconnect()), { once: true }); }
   const glyphOf = m => (m ? (m[0] === 'y' ? SPIN : `<b>${glyph(m)}</b>`) : '');
   const sayTick = t => tellTick(t, rich(t.say, { F: t.m ? C.apply(t.st, t.m)[22] : undefined }), glyphOf(t.m));
   const voiceButton = () => (synth ? `<button data-act="voice" class="pill" aria-pressed="${S.voice}">${S.voice ? 'Voice on' : 'Voice off'}</button>` : '');
@@ -221,7 +232,7 @@
     if (t.step) {
       const x = t.step; sayTick(t);
       $('body').innerHTML = `<p class="kick"><span>${x.pieces ? cap(x.pieces) : `Stage ${t.si + 1} of ${n}`}</span>${x.special ? '<span class="tag">Special case</span>' : ''}${voiceButton()}</p>
-        <h2>${rich(W.title)}</h2>${stepList(g.id, t.at)}${chips(x)}
+        <h2>${rich(W.title)}</h2>${stepList(g.id, t.at)}${chips(x)}${kindsButton}
         ${snags(g.id)}<div class="row">${mine}</div>`;
       const on = q('.walk .on'), b = $('body'), low = on.offsetTop + on.offsetHeight - b.offsetTop, top = on.offsetTop - b.offsetTop; // keep the current instruction in sight
       if (low > b.scrollTop + b.clientHeight - 8 || top < b.scrollTop) b.scrollTop = Math.max(0, top - 12);
@@ -370,14 +381,15 @@
     view.look(CubeView.REST.yaw, tilt(UNDER[id]?.[0]), 0); view.draw(); $('now').innerHTML = '';
     aim('duo', id, cents, undefined, ['Start', 'Finish']);
     const card = (c, i) => `<button class="case" data-case="${i}"><canvas data-thumb="${i}" aria-hidden="true"></canvas><span>${rich(c.name)}</span></button>`;
-    const list = Cases.list(id), groups = [...new Set(list.map(c => c.group))];
-    $('body').innerHTML = `${kick()}<h2>${rich(W.title)}</h2><ol>${K.steps.map((x, i) => `<li>${rich(x)}${K.show?.step === i ? `<div class="cases">${K.show.pics.map((p, k) => `<figure class="case"><canvas data-pic="${k}" aria-hidden="true"></canvas><figcaption>${p[0]}</figcaption></figure>`).join('')}</div>` : ''}</li>`).join('')}</ol>
+    const pics = K.show ? K.show.pics(cents) : [], list = Cases.list(id), groups = [...new Set(list.map(c => c.group))];
+    $('body').innerHTML = `${kick()}<h2>${rich(W.title)}</h2>${learn.si ? '' : `<h3>First, the three kinds of piece</h3>${kinds()}<h3>What to do</h3>`}<ol>${K.steps.map((x, i) => `<li>${rich(x)}${K.show?.step === i ? `<div class="cases${pics.length === 3 ? ' three' : ''}">${pics.map((p, k) => `<figure class="case"><canvas data-pic="${k}" aria-hidden="true"></canvas><figcaption>${rich(p.name)}</figcaption></figure>`).join('')}</div>` : ''}</li>`).join('')}</ol>${learn.si ? kindsButton : ''}
       <div class="stack"><button data-act="example">Step through it on an example</button></div>
       <h3>Which of these do you see?</h3>${['cross', 'direct', 'corners', 'middle', 'pairs'].includes(id) ? '<p class="soft">The side colours in the pictures are only examples.</p>' : ''}
       ${groups.map(g => { const cards = `<div class="cases">${list.map((c, i) => (c.group === g ? card(c, i) : '')).join('')}</div>`; return g ? `<details><summary><span>${rich(g)}</span></summary>${cards}</details>` : cards; }).join('')}
       ${snags(id)}
       <div class="stack">${onward(true)}<button data-act="new">I’m stuck, let me enter my cube</button></div>`;
-    document.querySelectorAll('[data-pic]').forEach(cv => thumbs.push(new CubeView(cv, COLOURS, { state: C.applyAll(Cases.start(id, list[0], cents), K.show.pics[cv.dataset.pic][1]), glow: [{ piece: [cents[3], cents[2], cents[1]] }, { centre: cents[2] }, { centre: cents[1] }, { line: [cents[2], cents[1]] }], shadow: false, scale: 1.1 })));
+    document.querySelectorAll('[data-pic]').forEach(cv => thumbs.push(new CubeView(cv, COLOURS, { state: pics[cv.dataset.pic].state, glow: pics[cv.dataset.pic].glow, shadow: false, letters: S.letters, scale: 1.1 })));
+    thumbs.push(...drawKinds($('body')));
     document.querySelectorAll('[data-thumb]').forEach(cv => { const c = list[cv.dataset.thumb]; thumbs.push(new CubeView(cv, COLOURS, { state: Cases.start(id, c, [0, 1, 2, 3, 4, 5].map(cent)), yaw: frontYaw(asStep(c)), pitch: c.under ? -0.5 : CubeView.REST.pitch, shadow: false, letters: S.letters, scale: 1.1 })); });
   }
   const asStep = c => ({ moves: C.parse(c.alg).map(m => ({ m, kind: 'alg' })), reps: c.reps });
@@ -433,7 +445,7 @@
     fixed: () => { S.cube = problems.fixable.state.slice(); problems = null; S.scramble = null; routes(S.cube); },
     example: () => startExample(),
     voice: () => { S.voice = !S.voice; toldTick = null; if (!S.voice) hush(); show(); },
-    steps: stepsSheet, lost: lostSheet, routes: () => routes(S.start),
+    steps: stepsSheet, lost: lostSheet, kinds: kindsSheet, routes: () => routes(S.start),
     rescan: () => {
       // offer the expected position, held the way the entry screen asks for it
       const front = S.start[22]; let st = tick().st;
@@ -444,7 +456,7 @@
   };
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.act) { if (d.act !== 'close' && sheet.open && !['steps', 'lost'].includes(d.act)) sheet.close(); ACT[d.act](); }
+    if (d.act) { if (d.act !== 'close' && sheet.open && !['steps', 'lost', 'kinds'].includes(d.act)) sheet.close(); ACT[d.act](); }
     else if (d.go !== undefined) { if (sheet.open) sheet.close(); jump(+d.go); }
     else if (d.learn !== undefined) openLearn(d.route || learn.route, +d.learn);
     else if (d.case !== undefined) openCase(+d.case);
