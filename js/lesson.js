@@ -15,7 +15,7 @@
     const out = [], alg = x.moves.map((m, i) => ({ ...m, i })), states = [st0]; alg.forEach(m => states.push(C.apply(states[states.length - 1], m.m)));
     const end = states[states.length - 1], W = col(st0, 'D'), Y = col(st0, 'U'), piece = x.focus && x.focus[0], k = +(/\d/.exec(x.pieces || '') || [0])[0];
     const setup = alg.filter(m => m.kind === 'setup'), turns = alg.filter(m => m.kind === 'alg');
-    const say = (say, n, glow = [], more) => out.push({ say, at: n, glow, ...more }), go = (m, words, n, glow) => out.push({ say: words, at: n, glow: glow || [], m: m.i });
+    const say = (say, n, glow = [], more) => out.push({ say, at: n, glow, ...more }), go = (m, words, n, glow, more) => out.push({ say: words, at: n, glow: glow || [], m: m.i, ...more });
     const isY = m => m.m[0] === 'y', each = (n, glow, last) => turns.forEach((m, i) => go(m, i === turns.length - 1 && last ? `${TURN[m.m]} ${last}` : TURN[m.m], n, glow));
     const ready = setup.length ? states[setup.length] : st0; // just before the main turns
 
@@ -62,32 +62,39 @@
       const g = [P(piece)], [a, b] = piece.filter(n => n !== W);
       if (x.out) {
         const f = col(ready, 'F'), r = col(ready, 'R'), own = same([W, f, r], piece), here = [...g, K(f), K(r)];
-        say('Look at the four corners on top. None of them have {W} on them, but the {W} side isn’t finished.', 0, UC.map(n => P(at(st0, n))));
-        say('So at least one corner on the bottom is wrong. Here’s one.', 1, g);
-        setup.forEach(m => go(m, 'Turn the whole cube so that corner is at the front-right, on the bottom. Now you can see what’s wrong with it.', 1, g));
-        say(own ? `It’s between its own two sides, ${c(f)} and ${c(r)}. But {W} should face down, and here it ${at(ready, 'DFR')[1] === W ? 'faces you' : 'faces right'}.` : `Its other two colours are ${c(a)} and ${c(b)}, but it’s between the ${c(f)} side and the ${c(r)} side.`, 1, here);
-        say(own ? 'So it’s in its own place, but twisted. You can’t twist it where it is, so take it out and put it back in.' : 'So it belongs in a different corner. Take it out first, then put it where it belongs.', 1, here);
-        say('Three turns lift it out. Another corner drops into its place, and that’s fine.', 1, g);
-        turns.forEach((m, i) => go(m, `${TURN[m.m]} ${['The corner comes up to the top.', 'The corner swings out of the way.', 'The corner stays on top.'][i]}`, 1, g));
-        say('The corner is on top now, with {W} on it. Start again from the first instruction and put it in the normal way.', 1, g);
+        say('Look at the four corners on top. None of them have {W} on them, but the {W} side isn’t finished.', 0, UC.map(n => P(at(st0, n))), { part: 'find' });
+        say('So at least one corner on the bottom is wrong. Here’s one.', 1, g, { part: 'find' });
+        setup.forEach(m => go(m, 'Turn the whole cube so that corner is at the front-right, on the bottom. Now you can see what’s wrong with it.', 1, g, { part: 'find', why: 'Bring it to the front-right' }));
+        say(own ? `It’s between its own two sides, ${c(f)} and ${c(r)}. But {W} should face down, and here it ${at(ready, 'DFR')[1] === W ? 'faces you' : 'faces right'}.` : `Its other two colours are ${c(a)} and ${c(b)}, but it’s between the ${c(f)} side and the ${c(r)} side.`, 1, here, { part: 'find' });
+        say(own ? 'So it’s in its own place, but twisted. You can’t twist it where it is, so take it out and put it back in.' : 'So it belongs in a different corner. Take it out first, then put it where it belongs.', 1, here, { part: 'find' });
+        say('Three turns lift it out. Another corner drops into its place, and that’s fine.', 1, g, { part: 'out' });
+        turns.forEach((m, i) => go(m, `${root.Cases.OUT[i]}. ${TURN[m.m]}`, 1, g, { part: 'out', why: root.Cases.OUT[i] }));
+        say('The corner is on top now, with {W} on it. Start again and put it in the normal way.', 1, g, { part: 'home' });
       } else {
-        const u = at(ready, 'UFR'), wf = 'UFR'[u.indexOf(W)], f = col(ready, 'F'), r = col(ready, 'R'), centres = [P(piece), K(f), K(r)], line = [...centres, { line: [f, r] }], tops = setup.filter(m => !isY(m));
-        say('Find a corner in the top layer with {W} on it. We’ll use this one.', 0, g);
-        say(`Its other two colours are ${c(a)} and ${c(b)}. Find the ${c(a)} centre and the ${c(b)} centre. They’re next to each other.`, 2, centres);
-        if (setup.some(isY)) setup.filter(isY).forEach(m => go(m, `Turn the whole cube so ${c(f)} faces you and ${c(r)} is on your right.`, 2, centres));
-        else say(`${c(f)} already faces you and ${c(r)} is on your right, so you’re holding the cube the right way.`, 2, centres);
-        say(tops.length ? 'Look at the line where those two sides meet. The corner has to be at the top of that line, and it isn’t yet.' : 'Look at the line where those two sides meet. The corner is already at the top of it.', 3, line);
-        tops.forEach(m => go(m, 'Turn the top until the corner is above the line.', 3, line));
-        say(`It has the same two colours as the sides it’s between, so it’s in the right place.${wf === 'U' ? ' They’re swapped over, but that’s fine.' : ''}`, 3, line);
-        if (wf === 'U' && !x.reps) {
-          say('Its {W} sticker faces up. The usual three turns would drop it in with {W} facing right instead of down.', 4, [P(piece, W)]);
-          say('So tip it over first. These four turns bring it back to the same place, but with {W} on its side.', 4, g);
-          turns.slice(0, 4).forEach((m, i) => go(m, `${TURN[m.m]} ${['The corner goes to the back.', 'The corner comes round to the front-left.', 'The {W} layer goes back together.', 'The corner is back above its place.'][i]}`, 4, g));
-          say('Now {W} faces right, so the usual three turns will slot it in.', 4, [P(piece, W)]); turns.slice(4).forEach(m => go(m, TURN[m.m], 4, g));
+        const wf = 'UFR'[at(ready, 'UFR').indexOf(W)], tops = setup.filter(m => !isY(m)), ys = setup.filter(isY), own = ['DFR', 'DFL', 'DBL', 'DBR'].find(n => same([...n].map(q => col(st0, q)), piece));
+        const spaces = [C.slot[own]]; alg.forEach(m => spaces.push(C.carry(spaces[spaces.length - 1], m.m)));
+        const lit = i => [P(piece), { space: spaces[i] }], turn = (m, why, n, part) => go(m, `${why}. ${TURN[m.m]}`, n, lit(m.i), { part, why });
+        say('Find a corner on top with {W} on it. We’ll use this one.', 0, g, { part: 'find' });
+        say(`It’s {W}, ${c(a)} and ${c(b)}, so it belongs in the space between the ${c(a)} side and the ${c(b)} side.`, 2, [...lit(0), K(a), K(b)], { part: 'find' });
+        ys.forEach(m => go(m, 'Turn the whole cube until that space is at the front-right.', 2, lit(m.i), { part: 'line', why: 'Bring its space to the front-right' }));
+        if (!ys.length) say('Its space is already at the front-right, so you’re holding the cube the right way.', 2, lit(0), { part: 'line' });
+        if (tops.length) say('The corner isn’t above its space yet.', 3, lit(ys.length), { part: 'line' });
+        tops.forEach(m => go(m, 'Turn the top until the corner is right above its space.', 3, lit(m.i), { part: 'line', why: 'Bring the corner above its space' }));
+        say('The corner is right above its space. Now you can put it in.', 3, lit(setup.length), { part: 'line' });
+        const w = [P(piece, W), { space: C.slot.DFR }], slide = side => `Its {W} faces ${side === 'right side' ? 'right' : 'you'}, so use the ${side}. Lift the space up, slide the corner in, lower it back down.`;
+        if (x.reps) {
+          say(`Its {W} sticker ${{ R: 'faces right', F: 'faces you', U: 'faces up' }[wf]}. Do the same four turns ${x.reps} times.`, 4, w, { part: 'in' });
+          turns.forEach(m => go(m, TURN[m.m], 4, g, { part: 'in' }));
         } else {
-        say(`Its {W} sticker ${{ R: 'faces right', F: 'faces you', U: 'faces up' }[wf]}. ${x.reps ? `Do the same four turns ${x.reps} times.` : { R: 'Three turns slot it in.', F: 'Three turns from the front slot it in.', U: '' }[wf]}`, 4, [P(piece, W)]);
-        each(4, g); }
-        say(`Look underneath. ${k < 4 ? `The corner is in. ${left(4 - k)}` : 'The whole {W} side is done.'}`, 4, g, { under: true });
+          if (wf === 'U') {
+            say('Its {W} faces up. If you put it in now, {W} would end up on the side instead of underneath.', 4, w, { part: 'tip' });
+            say('So tip it over first. Four turns bring it back to the same place, with {W} facing right.', 4, lit(setup.length), { part: 'tip' });
+            turns.slice(0, 4).forEach((m, i) => turn(m, root.Cases.TIP[i], 4, 'tip'));
+          }
+          say(slide(wf === 'F' ? 'front' : 'right side'), 4, w, { part: 'in' });
+          turns.slice(wf === 'U' ? 4 : 0).forEach((m, i) => turn(m, root.Cases.PUT[i] || 'Turn the top back', 4, 'in')); // repeating one set of four turns adds a last turn of the top
+        }
+        say(k < 4 ? `It’s home. {W} is underneath, and ${c(a)} and ${c(b)} match their sides. ${left(4 - k)}` : 'That’s all four corners, so the whole {W} side is done.', 4, g, { under: true, part: 'home' });
       }
     } else if (id === 'middle') {
       const g = [P(piece)];

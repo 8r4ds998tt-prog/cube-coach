@@ -15,6 +15,7 @@ When there's an update, the app fetches it as it opens and reloads itself once. 
 - `js/cases.js` the follow-along guide: every case in every stage, with a picture and its turns
 - `js/lesson.js` breaks each solving step into small beats that follow the stage's numbered instructions
 - `js/view.js` draws and animates the cube
+- `js/noodle.js` Noodle, the hognose snake who says the instructions
 - `js/app.js` entering colours, choosing a route, the player
 - `sw.js`, `manifest.webmanifest`, `icons/` offline use and the Home Screen
 

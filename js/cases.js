@@ -46,6 +46,9 @@
 
   const DOT = 'No edge has {Y} facing up. Hold the cube any way round.', LSHAPE = 'Turn the top until the two {Y} edges are at the back and the left.', ROW = 'Turn the top until the two {Y} edges run from left to right.';
 
+  // what each turn is for, in the Corners stage
+  const PUT = ['Lift the space up', 'Slide the corner in', 'Lower it back down'], TIP = ['Move the corner to the back', 'Bring it round to the front-left', 'Put the {W} layer back together', 'Bring it back above its space'], OUT = ['Lift the corner up to the top', 'Move it out of the way', 'Lower the side back down'];
+
   // the two sides still to swap once the top has been turned so that the other two match
   function left(s) {
     for (const u of ['', 'U', 'U2', "U'"]) { const t = applyAll(s, u), off = UE.filter(n => C.at(t, n)[1] !== t[C.centre(n[1])]); if (off.length === 2) return off.map(n => t[C.centre(n[1])]); }
@@ -104,20 +107,27 @@
       ],
     },
     corners: {
-      show: { step: 3, pics: cent => [['Yes: it’s above the line', ''], ['Not yet: keep turning the top', 'U']].map(([name, turn]) => ({ name, state: applyAll(start('corners', STAGE.corners.list[0], cent), turn), glow: [{ piece: [cent[3], cent[2], cent[1]] }, { centre: cent[2] }, { centre: cent[1] }, { line: [cent[2], cent[1]] }] })) },
+      show: { step: 3, pics: cent => [['Yes: it’s right above', ''], ['Not yet: keep turning the top', 'U']].map(([name, turn]) => ({ name, state: applyAll(start('corners', STAGE.corners.list[0], cent), turn), glow: [{ piece: [cent[3], cent[2], cent[1]] }, { space: slot.DFR }] })) },
+      idea: 'Every {W} corner has a space it belongs in. You find one, line it up with its space and put it in. Do that for all four and this layer is done.',
+      parts: [
+        ['Find it', 'Look on top for a corner with {W} on it. Its other two colours tell you where it belongs: in the space between those two sides.'],
+        ['Line it up', 'Turn the whole cube until that space is at the front-right. Then turn the top until the corner is right above it.'],
+        ['Put it in', 'Lift the space up, slide the corner in, and lower it back down. Which way its {W} sticker faces tells you which turns do that.'],
+      ],
+      pick: 'Which way does its {W} sticker face?',
       steps: [
         'Keep the {Y} centre on top. Look at the four corners in the top layer. A corner is a piece with three stickers. Find one with {W} on it.',
         'If none of them have {W} but the bottom isn’t finished, a {W} corner is stuck down there. Lift it out to the top first.',
         'Look at the corner’s other two colours, and find the two centres that match them. Turn the whole cube until one of those centres faces you and the other is on your right.',
-        'Turn the top until the corner is at the front-right, above the line where those two sides meet.',
+        'Turn the top until the corner is at the front-right, right above the space where those two sides meet.',
         'See which way its {W} sticker points and pick that picture. Then do the same for the other corners.',
       ],
       until: 'Do this for all four corners, until the whole bottom layer is done.',
       list: [
-        { name: '{W} faces right', when: 'Three turns slot it straight in.', alg: "R U R'", only: ['DFR'] },
-        { name: '{W} faces you', when: 'The same idea from the front.', alg: "F' U' F", only: ['DFR'] },
-        { name: '{W} faces up', snag: 0, when: 'If you did the usual three turns now, it would land with {W} facing sideways. The first four turns tip it over so {W} faces right, and the last three slot it in.', alg: "R U2 R' U' R U R'", only: ['DFR'] },
-        { name: 'Stuck on the bottom', snag: 1, when: 'There are no {W} corners on top, but one on the bottom is twisted or in the wrong place. Hold it at the front-right and lift it out.', alg: "R U R'", rest: "U' R U R'", only: ['DFR'], after: AGAIN },
+        { name: '{W} faces right', when: 'Use the right side to lift the space up.', why: PUT, alg: "R U R'", only: ['DFR'] },
+        { name: '{W} faces you', when: 'The same idea, but use the front to lift the space up.', why: PUT, alg: "F' U' F", only: ['DFR'] },
+        { name: '{W} faces up', snag: 0, when: 'If you did the usual three turns now, it would land with {W} facing sideways. The first four turns tip it over so {W} faces right, and the last three put it in.', why: [...TIP, ...PUT], alg: "R U2 R' U' R U R'", only: ['DFR'] },
+        { name: 'Stuck on the bottom', snag: 1, when: 'There are no {W} corners on top, but one on the bottom is twisted or in the wrong place. Hold it at the front-right and lift it out.', why: OUT, alg: "R U R'", rest: "U' R U R'", only: ['DFR'], after: AGAIN },
       ],
     },
     middle: {
@@ -283,5 +293,5 @@
   // what the cube looks like as a stage begins: the end of the one before, or a typical case where that shows more
   const BEFORE = { corners: 'cross', pairs: 'cross', middle: 'corners' }, TYPICAL = { cross: 1, ycross: 1, yedges: 0, yplace: 0, ytwist: 0, eo: 1, co: 0, cp: 0, ep: 0 };
   const begin = (id, cent) => (BEFORE[id] ? goal(BEFORE[id], cent) : id in TYPICAL ? start(id, list(id)[TYPICAL[id]], cent) : applyAll(C.solvedState(cent), "R U2 F' L D B2 R' F U L2 D' B R2 U'"));
-  root.Cases = { left, twisted, TOPS: UC, STAGE, steps, list, goal, after, start, begin };
+  root.Cases = { PUT, TIP, OUT, left, twisted, TOPS: UC, STAGE, steps, list, goal, after, start, begin };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

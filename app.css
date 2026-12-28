@@ -148,7 +148,7 @@ dialog::backdrop{background:#0d0915a0}
 .steps button.here{background:var(--ink);color:var(--bg)}.steps small{flex:none;opacity:.7;font-size:14px}
 .moves{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}.moves b{font-size:19px}
 
-[data-view=home] #top>*,[data-view=home] #now,[data-view=home] #transport,[data-view=edit] #transport,[data-view=route] #transport,[data-view=edit] #rail,[data-view=route] #rail,[data-view=edit] #menu,[data-view=route] #menu,body:not([data-view=play]):not([data-view=learn]) #ways,body:not([data-view=play]) #orbit,[data-aim=duo] #orbit,[data-aim=duo] #now,[data-view=home] #where,[data-view=edit] #where,[data-view=route] #where{display:none}
+[data-view=home] #top>*,[data-view=home] #now,[data-view=home] #transport,[data-view=edit] #transport,[data-view=route] #transport,[data-view=edit] #rail,[data-view=route] #rail,body:not([data-view=play]):not([data-view=learn]) #ways,body:not([data-view=play]) #orbit,[data-aim=duo] #orbit,[data-aim=duo] #now,[data-view=home] #where,[data-view=edit] #where,[data-view=route] #where{display:none}
 body[data-view=learn]:not(.doing) #transport{display:none}
 [data-view=home] .app{grid-template-rows:minmax(150px,1fr) minmax(0,auto)}
 [data-view=learn]:not(.doing) .app{grid-template-rows:minmax(0,40fr) minmax(0,60fr)}
@@ -185,3 +185,32 @@ body[data-view=learn]:not(.doing) #transport{display:none}
 /* after each turn the cube waits for you to copy it */
 .yours{display:block;margin-top:4px;font-style:normal;font-weight:800}#replay{position:absolute;left:calc(6px + var(--safe-l));bottom:100px;font-size:15px}
 @media(orientation:landscape) and (min-width:640px){#replay{left:12px;bottom:calc(134px + var(--safe-b))}}@media(orientation:landscape) and (max-height:480px){#replay{bottom:74px}}
+
+/* where you are, and the menu */
+#crumbs{display:none}
+@container(min-width:600px){
+  #top{flex-wrap:wrap;padding:6px 10px}#back{display:none}#crumbs{display:block;flex:1;min-width:0}#menu{background:var(--field2);min-height:40px;padding:0 18px}#rail{order:3;flex-basis:100%}
+  #crumbs ol{list-style:none;padding:0;display:flex;gap:0;align-items:center;font-size:16px}#crumbs li{display:flex;align-items:center;min-width:0;white-space:nowrap}#crumbs li+li::before{content:"";flex:none;width:7px;height:7px;margin:0 6px 0 2px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+  #crumbs button{background:none;min-height:40px;padding:0 8px;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px;font-weight:600}#crumbs span{padding:0 8px}#crumbs [aria-current]{font-weight:800;overflow:hidden;text-overflow:ellipsis}#crumbs .c{padding:0;font-weight:inherit}
+}
+.stages button{justify-content:flex-start;min-height:52px}.stages i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--ink);font-style:normal;font-weight:700;font-size:15px}.stages span{flex:1;font-weight:650}.stages small{display:block;font-weight:500}.stages em{font-style:normal;font-size:14px;opacity:.8}
+/* the Corners stage: three parts, and what each turn is for */
+.big{list-style:none;padding:0;gap:14px;counter-reset:n}.big li{counter-increment:n;position:relative;padding-left:46px}.big li::before{content:counter(n);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:750}.big strong{display:block;font-size:19px;line-height:32px}
+.parts{list-style:none;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}.parts button{width:100%;padding:0 6px;font-size:16px;color:var(--soft)}.parts .was{color:var(--ink)}.parts .was::before{content:"✓ "}.parts .is{background:var(--ink);color:var(--bg)}
+.why{display:grid;gap:6px}.why button{display:flex;align-items:center;gap:14px;text-align:left;min-height:54px;padding:6px 14px;font-size:18px;line-height:1.25}.why button>b{flex:none;width:36px;font-size:24px;font-weight:800;text-align:center}.why button>b svg{width:24px;height:24px;display:block;margin:auto}.why .was{color:var(--soft)}.why .is{background:var(--ink);color:var(--bg)}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.pad button{display:grid;place-content:center;justify-items:center;min-height:70px;padding:4px;line-height:1.2}.pad b{font-size:24px;font-weight:800}.pad svg{width:24px;height:24px;display:block}.pad span{font-size:14px;white-space:nowrap}
+.trial #transport,.trial #ways{display:none}
+/* Noodle */
+.noodle{display:none}.chat{display:flex;align-items:center;gap:18px}.chat .noodle{display:block;flex:none;width:104px}.chat p{position:relative;padding:12px 16px;border-radius:18px;background:var(--fill)}.chat p::before,.with-noodle #now::before{content:"";position:absolute;left:-13px;top:50%;margin-top:-9px;border:solid transparent;border-width:9px 14px 9px 0;border-right-color:var(--fill)}
+.noodle svg{display:block;width:100%;height:auto;overflow:visible}.noodle .out,.noodle .belly{display:none}
+.noodle .head{transform-origin:92px 48px;animation:sway 4s ease-in-out infinite}.noodle .tongue{transform-origin:131px 47px;transform:scaleX(0);animation:flick 3.4s linear infinite}.noodle .eye{transform-origin:110px 30px;animation:blink 5s linear infinite}.noodle .jaw{transform-origin:84px 46px;transform:scaleY(.25)}
+.talking.noodle .jaw{animation:chat .32s ease-in-out infinite alternate}.happy.noodle .flop{transform-origin:80px 140px;animation:hop .5s ease-in-out 4 alternate}
+.dead.noodle .flop{transform:rotate(180deg);transform-origin:80px 80px;transition:transform .5s ease-in}.dead.noodle .head,.dead.noodle .tongue,.dead.noodle .eye{animation:none}.dead.noodle .tongue{transform:none}.dead.noodle .eye,.dead.noodle .back{display:none}.dead.noodle .out,.dead.noodle .belly{display:block}
+@keyframes sway{50%{transform:rotate(5deg)}}@keyframes flick{0%,84%,92%,100%{transform:scaleX(0)}88%,96%{transform:scaleX(1)}}@keyframes blink{0%,95%,100%{transform:none}97%{transform:scaleY(.1)}}@keyframes chat{to{transform:scaleY(1)}}@keyframes hop{to{transform:translateY(-14px)}}
+@container(min-width:600px){
+  .with-noodle #noodle{display:block;position:absolute;left:16px;bottom:22px;width:150px}
+  .with-noodle #now{position:relative;margin:0 20px 20px 188px;min-height:112px;padding:14px 20px;border-radius:22px;background:var(--bg);justify-content:flex-start}.with-noodle #now::before{border-right-color:var(--bg)}
+  .with-noodle #replay{left:180px}
+}
+@media(prefers-reduced-motion:reduce){.noodle *{animation:none!important}}
+.voice{display:flex;align-items:center;gap:10px}.voice label{font-weight:650}.voice select{flex:1;min-width:0;min-height:48px;padding:0 12px;border:0;border-radius:14px;background:var(--fill);color:var(--ink);font:inherit}.voice option{background:var(--bg);color:var(--ink)}.voice button{flex:none;padding:0 18px}

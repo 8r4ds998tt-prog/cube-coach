@@ -46,6 +46,8 @@
     });
     return (MOVE_CACHE[name] = { name, axis, layers, dir, turns, from });
   }
+  // where a space (a list of sticker places) goes in a turn: with its layer, except that turning the top only moves pieces in and out of it
+  const carry = (space, name) => { if (name[0] === 'U') return space; const f = move(name).from; return space.map(i => f.indexOf(i)); };
   const apply = (state, name) => { const f = move(name).from; return f.map(i => state[i]); };
   const parse = s => (Array.isArray(s) ? s : s.split(/\s+/).filter(Boolean));
   const applyAll = (state, seq) => parse(seq).reduce(apply, state);
@@ -257,5 +259,5 @@
   const WORD = { U: 'top', D: 'bottom', F: 'front', B: 'back', R: 'right', L: 'left' };
   const slotWords = n => [...n].map(c => WORD[c]).join('-');
 
-  root.Cube = { FACES, NORMAL, STICKERS, EDGES, CORNERS, slot, centre, at, move, apply, applyAll, parse, invert, invertAll, solvedState, isSolved, randomState, check, deduce, fit, slips, turned, same, slotWords, rot };
+  root.Cube = { FACES, NORMAL, STICKERS, EDGES, CORNERS, slot, centre, at, move, carry, apply, applyAll, parse, invert, invertAll, solvedState, isSolved, randomState, check, deduce, fit, slips, turned, same, slotWords, rot };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

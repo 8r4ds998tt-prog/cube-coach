@@ -11,7 +11,7 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
     for (const b of L) {
       beats++; seen[g.id + b.at] = 1; const words = b.say.replace(/\{(\d|W|Y)\}/g, 'yellow'); if (words.length > long.length) long = words;
       if (!(b.at >= 0 && b.at < n)) fail(tag + ': no such instruction', b); if (/undefined|NaN|\{[^WYF\d]|[A-Z]′/.test(b.say) || (/\{F\}/.test(b.say) && b.m === undefined)) fail(tag + ': bad words', b.say);
-      for (const q of b.glow) if (q.line) { if (!C.same(q.line, [s[22], s[13]]) && b.m === undefined) fail(tag + ': line is not at the front-right', b); } else if (q.centre === undefined ? ![...C.EDGES, ...C.CORNERS].some(k => C.same(C.at(s, k), q.piece) && (q.col === undefined || q.piece.includes(q.col))) : ![4, 13, 22, 31, 40, 49].some(k => s[k] === q.centre)) fail(tag + ': lights up something that isn’t there', b);
+      for (const q of b.glow) if (q.space) { if (!C.CORNERS.some(k => C.same(C.slot[k], q.space))) fail(tag + ': the space isn’t a corner’s place', b); } else if (q.centre === undefined ? ![...C.EDGES, ...C.CORNERS].some(k => C.same(C.at(s, k), q.piece) && (q.col === undefined || q.piece.includes(q.col))) : ![4, 13, 22, 31, 40, 49].some(k => s[k] === q.centre)) fail(tag + ': lights up something that isn’t there', b);
       if (g.id === 'cross') { // the stage people find hardest: check each claim against the cube
         const o = x.focus[0].find(c => c !== 3), m = /centre\. It’s (.*?), so/.exec(b.say); if (m) { const f = 'FRBL'.split('').find(q => s[C.centre(q)] === o); if (m[1] !== SPOT[f]) fail('cross: wrong direction', b.say); }
         if (/already matches/.test(b.say) && !(C.at(s, 'UF')[1] === o && s[22] === o)) fail('cross: does not match', b.say);
@@ -32,8 +32,8 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
           if (/^(Its other two|This edge is)/.test(b.say) && !(!own && C.same(nums.slice(0, 2), p.filter(x => x !== 3)) && nums[2] === F && nums[3] === R)) fail(tag + ': wrong about where it is', b.say);
           if (/its own place/.test(b.say) !== (own && /^So it/.test(b.say)) || /belongs/.test(b.say) && own) fail(tag + ': wrong about its place', b.say);
         }
-        if (/^Three turns|^Use the turns/.test(b.say) && !C.same(C.at(s, low), p)) fail(tag + ': not at the front-right', b.say);
-        if (/stays on top/.test(b.say) && !up || /is on top now/.test(b.say) && !up || /swings out/.test(b.say) && !C.same(C.at(s, 'UFR'), p)) fail(tag + ': not lifted out', b.say);
+        if (/^Three turns|^Use the turns|^Lift the corner up/.test(b.say) && !C.same(C.at(s, low), p)) fail(tag + ': not at the front-right', b.say);
+        if (/^Lower the side/.test(b.say) && !up || /is on top now/.test(b.say) && !up || /^Move it out/.test(b.say) && !C.same(C.at(s, 'UFR'), p)) fail(tag + ': not lifted out', b.say);
       }
       if (g.id === 'middle' && !x.out && b.at === 0) { // the edge to skip and the edge to use, sticker by sticker
         const e = ['UF', 'UR', 'UB', 'UL'].map(k => C.at(s, k)).find(e => C.same(e, b.glow[0].piece)), nums = [...b.say.matchAll(/\{(\d)\}/g)].map(q => +q[1]), skip = /skip it/.test(b.say); told['middle ' + (skip ? 'skip' : 'use')] = 1;
@@ -63,19 +63,19 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
         if (/cube is solved/.test(b.say) && !C.isSolved(s)) fail('ep: not solved', b.say);
       }
       if (g.id === 'daisy' && /flipped/.test(b.say)) { const k = /on top already/.test(b.say) ? 'UF' : 'DF'; told['daisy ' + k] = 1; if (!C.same(C.at(s, k), x.focus[0]) || C.at(s, k)[1] !== 3 || C.at(C.apply(s, 'F2'), k === 'DF' ? 'UF' : 'DF')[1] !== 3) fail('daisy: not flipped', b.say); }
-      if (g.id === 'corners' && !x.out && !x.reps) { // {W} facing up: what would go wrong, and where the corner is after each turn
-        const p = x.focus[0], z = ['UFR', 'UFL', 'UBL', 'UBR', 'DFR'].find(k => C.same(C.at(s, k), p)), w = z && z[C.at(s, z).indexOf(3)], next = b.m === undefined ? null : C.apply(s, x.moves[b.m].m), z2 = next && ['UFR', 'UFL', 'UBL', 'UBR', 'DFR'].find(k => C.same(C.at(next, k), p));
-        if (/^Its .* faces up/.test(b.say)) { told['corner up'] = 1; const t = C.applyAll(s, "R U R'"); if (z !== 'UFR' || w !== 'U' || !C.same(C.at(t, 'DFR'), p) || C.at(t, 'DFR')[2] !== 3) fail('corners: wrong about the usual three turns', b.say); }
-        if (/^Now \{W\} faces right/.test(b.say) && (z !== 'UFR' || w !== 'R')) fail('corners: not tipped over', b.say);
-        if (/goes to the back/.test(b.say) && z2 !== 'UBR' || /round to the front-left/.test(b.say) && z2 !== 'UFL' || /back above its place/.test(b.say) && z2 !== 'UFR') fail('corners: wrong about where it goes', b.say);
-        if (/goes back together/.test(b.say) && !['DF', 'DR', 'DB', 'DL', 'DFL', 'DBL', 'DBR'].every(k => !k.includes('R') || C.at(next, k).join() === C.at(C.applyAll(st, x.moves.filter(m => m.kind === 'setup').map(m => m.m)), k).join())) fail('corners: bottom not back', b.say);
-      }
-      if (g.id === 'corners' && !x.out) {
-        const p = x.focus[0], up = ['UFR', 'UFL', 'UBL', 'UBR'].find(k => C.same(C.at(s, k), p)), held = C.same([3, s[22], s[13]], p);
-        if (/you’re holding the cube the right way/.test(b.say) && !held) fail('corners: not held the right way', b.say);
-        if (/it isn’t yet/.test(b.say) && (up === 'UFR' || !held)) fail('corners: says not in place but it is', b.say);
-        if (/already at the top|in the right place/.test(b.say) && (up !== 'UFR' || !held)) fail('corners: not above the line', b.say);
-        if (/swapped over/.test(b.say) !== (/in the right place/.test(b.say) && C.at(s, 'UFR')[0] === 3)) fail('corners: swapped wording', b.say);
+      if (g.id === 'corners' && !x.out) { // where the corner is, where its space is, and what each turn is said to do
+        const p = x.focus[0], CO = ['UFR', 'UFL', 'UBL', 'UBR', 'DFR', 'DFL', 'DBL', 'DBR'], on = st => CO.find(k => C.same(C.at(st, k), p)), z = on(s), w = z[C.at(s, z).indexOf(3)], sp = b.glow.find(q => q.space)?.space, at = sp && CO.find(k => C.same(C.slot[k], sp)), cen = k => [...k].map(f => s[C.centre(f)]), no = m => fail('corners: ' + m, b.say), hit = (r, k) => { if (!r.test(b.say)) return false; told['corner ' + k] = 1; return true; };
+        const next = b.m === undefined ? null : C.apply(s, x.moves[b.m].m), z2 = next && on(next), sp2 = next && sp && C.carry(sp, x.moves[b.m].m), low = st => ['DF', 'DR', 'DB', 'DL', 'DFL', 'DBL', 'DBR'].filter(k => C.at(st, k).every((c, i) => c === st[C.centre(k[i])])).length;
+        if (!b.part) no('no part'); if (sp && at[0] === 'D' && !C.same(cen(at), p)) no('outlines the wrong space');
+        if (hit(/it belongs in the space/, 'belongs')) { const n = [...new Set([...b.say.matchAll(/\{(\d)\}/g)].map(q => +q[1]))]; if (!C.same([3, ...n], p) || !C.same(cen(at), p)) no('wrong about where it belongs'); }
+        if (hit(/^Its space is already/, 'space there') && at !== 'DFR' || hit(/until that space/, 'turn to space') && !(at !== 'DFR' && CO.find(k => C.same(C.slot[k], sp2)) === 'DFR')) no('space is not where it says');
+        if (hit(/isn’t above its space yet/, 'not above') && !(z !== 'UFR' && at === 'DFR') || hit(/^The corner is right above/, 'above') && !(z === 'UFR' && at === 'DFR') || hit(/^Turn the top until/, 'turn to above') && z2 !== 'UFR') no('wrong about being above its space');
+        const f = /^Its \{W\}.* faces (right|you|up)/.exec(b.say); if (f && !(z === 'UFR' && w === { right: 'R', you: 'F', up: 'U' }[f[1]])) no('wrong about which way it faces');
+        if (hit(/^Its \{W\} faces (right|you), so/, 'which side') && x.moves.filter(m => m.m[0] !== 'U').pop().m[0] !== (/right side/.test(b.say) ? 'R' : 'F')) no('names the wrong side');
+        if (hit(/end up on the side/, 'up')) { const t = C.applyAll(s, "R U R'"); if (!C.same(C.at(t, 'DFR'), p) || C.at(t, 'DFR')[0] === 3) no('wrong about putting it in now'); }
+        if (hit(/^Move the corner to the back/, 'tip 1') && z2 !== 'UBR' || hit(/^Bring it round/, 'tip 2') && z2 !== 'UFL' || hit(/layer back together/, 'tip 3') && low(next) !== low(C.applyAll(st, x.moves.filter(m => m.kind === 'setup').map(m => m.m))) || hit(/^Bring it back above/, 'tip 4') && !(z2 === 'UFR' && C.at(next, z2)[2] === 3)) no('wrong about tipping it over');
+        if (hit(/^Lift the space up\./, 'lift') && !(at === 'DFR' && C.same(sp2, C.slot.UFR) && z2[0] === 'U' && z2 !== 'UFR') || hit(/^Slide the corner in\./, 'slide') && !C.same(C.slot[z2], sp2) || hit(/^Lower it back down\./, 'lower') && !(z2 === 'DFR' && C.same(sp2, C.slot.DFR) && C.at(next, 'DFR')[0] === 3 && C.same(cen('DFR'), p))) no('wrong about putting it in');
+        if (hit(/^It’s home/, 'home') && !(z[0] === 'D' && C.at(s, z).every((c, i) => c === cen(z)[i]))) no('not home');
       }
       if (b.m !== undefined) s = C.apply(s, x.moves[b.m].m);
     }
@@ -90,6 +90,6 @@ for (const id in Words.STAGES) Words.STAGES[id].snags.forEach(([name, , seen], i
   shown++; if (n >= 600) fail('no example found', id + ': ' + name);
 });
 const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'); if (/cube-coach-(\d+)/.exec(read('sw.js'))[1] !== /VERSION = (\d+)/.exec(read('js/app.js'))[1]) fail('version numbers differ', 'sw.js and js/app.js');
-if (N >= 100 && Object.keys(told).length < 24) fail('some stuck-piece explanations never came up', Object.keys(told));
+if (N >= 100 && Object.keys(told).length < 38) fail('some explanations never came up', Object.keys(told).sort().join(', '));
 if (long.length > 135) fail('too long to read at a glance', long);
 console.log(bad ? why : `${beats} beats checked over ${N} cubes, longest ${long.length} letters, ${Object.keys(seen).length} instructions used, ${shown} exceptions shown`, bad ? `${bad} failures` : '0 failures'); process.exitCode = bad ? 1 : 0;

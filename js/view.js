@@ -87,22 +87,29 @@
       if (t && t.m.layers.length < 3) slabs = t.m.layers[0] === 0 ? [[-1], [0], [1]] : t.m.layers[0] === 1 ? [[-1, 0], [1]] : [[-1], [0, 1]];
       if (eye[a] < -0.5) slabs.reverse(); else if (eye[a] <= 0.5 && slabs.length === 3) slabs = [slabs[0], slabs[2], slabs[1]];
       for (const L of slabs) this.slab(L, a, t && t.m.layers.includes(L[0]) && t.m.layers.includes(L[L.length - 1]) ? t.a : 0, eye);
-      if (!t || t.m.layers.length < 3) this.glow.filter(q => q.line).forEach(q => this.drawLine(q.line, eye));
+      this.glow.filter(q => q.space).forEach(q => this.drawSpace(q.space, eye));
       if (this.arrow && !t) this.drawArrow(this.arrow, eye);
       if (this.label && this.pitch > 0) {
         const rear = Math.cos(this.yaw) < 0, p = this.project([0, -1.95, rear ? -1.75 : 1.75]); g.fillStyle = getComputedStyle(this.cv).color; g.globalAlpha = Math.max(0, Math.min(1, Math.abs(Math.cos(this.yaw)) * 2 - 0.4));
         g.font = '600 13px ui-rounded, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(rear ? 'Back' : this.label, p[0], p[1] + 8); g.globalAlpha = 1;
       }
     }
-    drawLine(cols, eye) {
-      const [m, n] = cols.map(c => S.find((s, i) => s.i === 4 && this.state[i] === c)?.n); if (!m || !n) return;
-      if ([m, n].every(v => v[0] * eye[0] + v[1] * eye[1] + v[2] * eye[2] < H)) return;
-      const g = this.g, at = y => this.project([(m[0] + n[0]) * (H + 0.03), y, (m[2] + n[2]) * (H + 0.03)]), a = at(0.42), b = at(-1.45);
-      g.lineCap = 'round'; for (const [k, c] of [[0.34, '#16131c'], [0.2, '#fff']]) { g.lineWidth = this.unit * k; g.strokeStyle = c; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } g.lineCap = 'butt';
+    // turn a point about an axis
+    spin(axis, ang) {
+      const c = Math.cos(ang), s = Math.sin(ang), i1 = (axis + 1) % 3, i2 = (axis + 2) % 3;
+      return v => { if (!ang) return v; const o = v.slice(); o[i1] = c * v[i1] - s * v[i2]; o[i2] = s * v[i1] + c * v[i2]; return o; };
+    }
+    // a dashed outline round the space a piece belongs in, until the piece is in it
+    drawSpace(space, eye) {
+      const t = this.turn;
+      for (const i of space) {
+        if (this.glows(i)) continue;
+        const st = S[i], R = t && t.m.name[0] !== 'U' && t.m.layers.includes(st.p[t.m.axis]) ? this.spin(t.m.axis, t.a) : v => v, N = R(st.n), P = R(st.p.map((v, k) => (st.n[k] ? st.n[k] * H : v)));
+        if (N[0] * (eye[0] - P[0]) + N[1] * (eye[1] - P[1]) + N[2] * (eye[2] - P[2]) > 0) this.sticker(st, i, R, 1, 'space');
+      }
     }
     slab(L, axis, ang, eye) {
-      const g = this.g, c = Math.cos(ang), s = Math.sin(ang), i1 = (axis + 1) % 3, i2 = (axis + 2) % 3;
-      const R = v => { if (!ang) return v; const o = v.slice(); o[i1] = c * v[i1] - s * v[i2]; o[i2] = s * v[i1] + c * v[i2]; return o; };
+      const g = this.g, R = this.spin(axis, ang);
       const lo = L[0] - 0.5, hi = L[L.length - 1] + 0.5;
       for (const n of C.NORMAL) {
         const ax = n.findIndex(Boolean), d = n[ax], off = ax === axis ? (d > 0 ? hi : lo) : d * H;
@@ -121,12 +128,12 @@
       }
     }
     // glow lights up the colours being talked about: { piece: its colours, col: just that one of them } or { centre: colour }.
-    // { line: [colour, colour] } marks the upright line where the sides with those two centres meet.
+    // { space: sticker places } marks where a piece belongs, with a dashed outline.
     // It follows the pieces themselves, so they stay lit while they're turning.
-    glows(i) { return this.glow.some(q => !q.line && (q.centre !== undefined ? S[i].i === 4 && this.state[i] === q.centre : S[i].i !== 4 && (q.col === undefined || this.state[i] === q.col) && C.same(q.piece, PIECE[i].map(k => this.state[k])))); }
+    glows(i) { return this.glow.some(q => !q.space && (q.centre !== undefined ? S[i].i === 4 && this.state[i] === q.centre : S[i].i !== 4 && (q.col === undefined || this.state[i] === q.col) && C.same(q.piece, PIECE[i].map(k => this.state[k])))); }
     // the view that shows most of what's lit up, staying as close as it can to the usual one
     bestLook(yaw) {
-      const on = this.glow.map(q => S.map((_, i) => i).filter(i => { const all = this.glow; this.glow = [q]; const y = this.glows(i); this.glow = all; return y; }));
+      const on = this.glow.map(q => q.space || S.map((_, i) => i).filter(i => { const all = this.glow; this.glow = [q]; const y = this.glows(i); this.glow = all; return y; }));
       let best = null;
       for (const [y, p] of [[yaw, REST.pitch], [-yaw, REST.pitch], [yaw, -0.5], [-yaw, -0.5], [yaw + Math.PI, REST.pitch], [Math.PI - yaw, REST.pitch], [yaw + Math.PI, -0.5], [Math.PI - yaw, -0.5]]) {
         const e = [-Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)], n = on.filter(l => l.some(i => S[i].n[0] * e[0] + S[i].n[1] * e[1] + S[i].n[2] * e[2] > 0.3)).length;
@@ -150,6 +157,7 @@
       let rgb = col == null ? [120, 114, 132] : this.pal[col].map(x => x * light);
       if (!lit) rgb = mix(rgb, [34, 30, 42], 0.62);
       this.path(pts);
+      if (glow === 'space') { const u = this.unit; g.lineJoin = 'round'; g.lineWidth = u * 0.24; g.strokeStyle = '#16131c'; g.stroke(); g.setLineDash([u * 0.2, u * 0.13]); g.lineWidth = u * 0.13; g.strokeStyle = '#fff'; g.stroke(); g.setLineDash([]); return; }
       if (glow) { const w = 0.24 + 0.14 * (this.swell || 0); g.lineJoin = 'round'; for (const [k, c] of [[w + 0.1, '#16131c'], [w, '#fff'], [0.07, '#16131c']]) { g.lineWidth = this.unit * k; g.strokeStyle = c; g.stroke(); } }
       g.fillStyle = css(rgb); g.fill();
       if (this.marks.includes(i)) { g.lineWidth = this.unit * 0.1; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = this.unit * 0.05; g.strokeStyle = '#16131c'; g.stroke(); }
