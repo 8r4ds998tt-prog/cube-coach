@@ -87,11 +87,18 @@
       if (t && t.m.layers.length < 3) slabs = t.m.layers[0] === 0 ? [[-1], [0], [1]] : t.m.layers[0] === 1 ? [[-1, 0], [1]] : [[-1], [0, 1]];
       if (eye[a] < -0.5) slabs.reverse(); else if (eye[a] <= 0.5 && slabs.length === 3) slabs = [slabs[0], slabs[2], slabs[1]];
       for (const L of slabs) this.slab(L, a, t && t.m.layers.includes(L[0]) && t.m.layers.includes(L[L.length - 1]) ? t.a : 0, eye);
+      if (!t || t.m.layers.length < 3) this.glow.filter(q => q.line).forEach(q => this.drawLine(q.line, eye));
       if (this.arrow && !t) this.drawArrow(this.arrow, eye);
       if (this.label && this.pitch > 0) {
         const rear = Math.cos(this.yaw) < 0, p = this.project([0, -1.95, rear ? -1.75 : 1.75]); g.fillStyle = getComputedStyle(this.cv).color; g.globalAlpha = Math.max(0, Math.min(1, Math.abs(Math.cos(this.yaw)) * 2 - 0.4));
         g.font = '600 13px ui-rounded, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(rear ? 'Back' : this.label, p[0], p[1] + 8); g.globalAlpha = 1;
       }
+    }
+    drawLine(cols, eye) {
+      const [m, n] = cols.map(c => S.find((s, i) => s.i === 4 && this.state[i] === c)?.n); if (!m || !n) return;
+      if ([m, n].every(v => v[0] * eye[0] + v[1] * eye[1] + v[2] * eye[2] < H)) return;
+      const g = this.g, at = y => this.project([(m[0] + n[0]) * (H + 0.03), y, (m[2] + n[2]) * (H + 0.03)]), a = at(0.42), b = at(-1.45);
+      g.lineCap = 'round'; for (const [k, c] of [[0.34, '#16131c'], [0.2, '#fff']]) { g.lineWidth = this.unit * k; g.strokeStyle = c; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } g.lineCap = 'butt';
     }
     slab(L, axis, ang, eye) {
       const g = this.g, c = Math.cos(ang), s = Math.sin(ang), i1 = (axis + 1) % 3, i2 = (axis + 2) % 3;
@@ -114,8 +121,9 @@
       }
     }
     // glow lights up the colours being talked about: { piece: its colours, col: just that one of them } or { centre: colour }.
+    // { line: [colour, colour] } marks the upright line where the sides with those two centres meet.
     // It follows the pieces themselves, so they stay lit while they're turning.
-    glows(i) { return this.glow.some(q => (q.centre !== undefined ? S[i].i === 4 && this.state[i] === q.centre : S[i].i !== 4 && (q.col === undefined || this.state[i] === q.col) && C.same(q.piece, PIECE[i].map(k => this.state[k])))); }
+    glows(i) { return this.glow.some(q => !q.line && (q.centre !== undefined ? S[i].i === 4 && this.state[i] === q.centre : S[i].i !== 4 && (q.col === undefined || this.state[i] === q.col) && C.same(q.piece, PIECE[i].map(k => this.state[k])))); }
     // the view that shows most of what's lit up, staying as close as it can to the usual one
     bestLook(yaw) {
       const on = this.glow.map(q => S.map((_, i) => i).filter(i => { const all = this.glow; this.glow = [q]; const y = this.glows(i); this.glow = all; return y; }));

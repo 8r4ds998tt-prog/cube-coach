@@ -1,6 +1,6 @@
 {
   const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id), q = s => document.querySelector(s);
-  const VERSION = 6; // the same number as in sw.js
+  const VERSION = 7; // the same number as in sw.js
   const KEY = 'cube-coach-1', FACE_ORDER = [2, 1, 5, 4, 0, 3]; // front, right, back, left, top, bottom
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private browsing: just don't remember */ } } };
 
@@ -189,7 +189,8 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else if (S.view === 'play' || S.view === 'learn') awake(); });
 
   // ---------- player panel ----------
-  const snags = (id, open) => `<details${open ? ' open' : ''}><summary>If something looks odd</summary><dl>${STAGES[id].snags.map(([a, b]) => `<div><dt>${rich(a)}</dt><dd>${rich(b)}</dd></div>`).join('')}</dl></details>`;
+  const showStuck = id => `<button data-stuck="${id}" class="show">Show me how</button>`; // steps through an example with a stuck piece
+  const snags = (id, open) => `<details${open ? ' open' : ''}><summary>If something looks odd</summary><dl>${STAGES[id].snags.map(([a, b, stuck]) => `<div><dt>${rich(a)}</dt><dd>${rich(b)}${stuck && learn ? showStuck(id) : ''}</dd></div>`).join('')}</dl></details>`;
   // the step's turns in a row; tap one to go to it
   function chips(x) {
     const go = x.moves.map((_, i) => ticks.findIndex(q => q.step === x && q.mi === i));
@@ -219,7 +220,7 @@
     const mine = learn ? `<button data-learn="${learn.si}">Now try it on my cube</button>` : '<button data-act="lost">My cube looks different</button>';
     if (t.step) {
       const x = t.step; sayTick(t);
-      $('body').innerHTML = `<p class="kick"><span>Stage ${t.si + 1} of ${n}${x.pieces ? `, ${x.pieces}` : ''}</span>${x.special ? '<span class="tag">Special case</span>' : ''}${voiceButton()}</p>
+      $('body').innerHTML = `<p class="kick"><span>${x.pieces ? cap(x.pieces) : `Stage ${t.si + 1} of ${n}`}</span>${x.special ? '<span class="tag">Special case</span>' : ''}${voiceButton()}</p>
         <h2>${rich(W.title)}</h2>${stepList(g.id, t.at)}${chips(x)}
         ${snags(g.id)}<div class="row">${mine}</div>`;
       const on = q('.walk .on'), b = $('body'), low = on.offsetTop + on.offsetHeight - b.offsetTop, top = on.offsetTop - b.offsetTop; // keep the current instruction in sight
@@ -370,12 +371,13 @@
     aim('duo', id, cents, undefined, ['Start', 'Finish']);
     const card = (c, i) => `<button class="case" data-case="${i}"><canvas data-thumb="${i}" aria-hidden="true"></canvas><span>${rich(c.name)}</span></button>`;
     const list = Cases.list(id), groups = [...new Set(list.map(c => c.group))];
-    $('body').innerHTML = `${kick()}<h2>${rich(W.title)}</h2><ol>${K.steps.map(x => `<li>${rich(x)}</li>`).join('')}</ol>
+    $('body').innerHTML = `${kick()}<h2>${rich(W.title)}</h2><ol>${K.steps.map((x, i) => `<li>${rich(x)}${K.show?.step === i ? `<div class="cases">${K.show.pics.map((p, k) => `<figure class="case"><canvas data-pic="${k}" aria-hidden="true"></canvas><figcaption>${p[0]}</figcaption></figure>`).join('')}</div>` : ''}</li>`).join('')}</ol>
       <div class="stack"><button data-act="example">Step through it on an example</button></div>
       <h3>Which of these do you see?</h3>${['cross', 'direct', 'corners', 'middle', 'pairs'].includes(id) ? '<p class="soft">The side colours in the pictures are only examples.</p>' : ''}
       ${groups.map(g => { const cards = `<div class="cases">${list.map((c, i) => (c.group === g ? card(c, i) : '')).join('')}</div>`; return g ? `<details><summary><span>${rich(g)}</span></summary>${cards}</details>` : cards; }).join('')}
       ${snags(id)}
       <div class="stack">${onward(true)}<button data-act="new">I’m stuck, let me enter my cube</button></div>`;
+    document.querySelectorAll('[data-pic]').forEach(cv => thumbs.push(new CubeView(cv, COLOURS, { state: C.applyAll(Cases.start(id, list[0], cents), K.show.pics[cv.dataset.pic][1]), glow: [{ piece: [cents[3], cents[2], cents[1]] }, { centre: cents[2] }, { centre: cents[1] }, { line: [cents[2], cents[1]] }], shadow: false, scale: 1.1 })));
     document.querySelectorAll('[data-thumb]').forEach(cv => { const c = list[cv.dataset.thumb]; thumbs.push(new CubeView(cv, COLOURS, { state: Cases.start(id, c, [0, 1, 2, 3, 4, 5].map(cent)), yaw: frontYaw(asStep(c)), pitch: c.under ? -0.5 : CubeView.REST.pitch, shadow: false, letters: S.letters, scale: 1.1 })); });
   }
   const asStep = c => ({ moves: C.parse(c.alg).map(m => ({ m, kind: 'alg' })), reps: c.reps });
@@ -391,14 +393,16 @@
     const t = tick(), c = learn.item, K = Cases.STAGE[ROUTES[learn.route].stages[learn.si]], end = t.kind === 'end';
     drawLearnRail(); drawTransport(t); $('scrub').setAttribute('aria-valuetext', `Step ${S.pos + 1} of ${ticks.length}`); $('next').textContent = end ? 'Done' : t.kind === 'say' ? 'Next' : 'Show the turn';
     if (end) tellTick(t, rich(c.after || 'That’s the whole set of turns')); else sayTick(t);
-    $('body').innerHTML = `${kick().replace('</p>', `${voiceButton()}</p>`)}<h2>${rich(c.name)}</h2>${chips(c)}<p>${rich(c.when)}</p><p class="note">${rich(K.until)}</p>
+    $('body').innerHTML = `${kick().replace('</p>', `${voiceButton()}</p>`)}<h2>${rich(c.name)}</h2>${chips(c)}<p>${rich(c.when)}</p>${c.stuck ? `<div class="stack">${showStuck(caseStage())}</div>` : ''}<p class="note">${rich(K.until)}</p>
       <div class="row"><button data-learn="${learn.si}" class="${end ? 'go' : ''}">Look for the next one</button>${onward(false)}</div>`;
   }
-  function startExample() {
-    const { si, route } = learn; let r, i = 0; // a cube that has something to do in this stage
-    do r = C.randomState(SIDES.map(cent)); while (++i < 40 && !Solver.solve(r.state, route, { oneTrick: S.oneTrick }).stages[si].steps[0]?.moves.some(m => m.kind === 'setup'));
+  function startExample(stuck) {
+    if (stuck) learn.si = ROUTES[learn.route].stages.indexOf(stuck);
+    const { si, route } = learn; let r, i = 0; // a cube that shows what this stage is about
+    const good = steps => (stuck ? steps.some(x => x.out) : steps[0]?.moves.some(m => m.kind === 'setup'));
+    do r = C.randomState(SIDES.map(cent)); while (++i < (stuck ? 400 : 40) && !good(Solver.solve(r.state, route, { oneTrick: S.oneTrick }).stages[si].steps));
     learn.example = true; learn.item = null; document.body.classList.remove('doing'); dropThumbs();
-    Object.assign(S, { cube: r.state, start: r.state, scramble: r.scramble, route }); startPlay(); jump(ticks.findIndex(t => t.si === si));
+    Object.assign(S, { cube: r.state, start: r.state, scramble: r.scramble, route }); startPlay(); jump(ticks.findIndex(t => t.si === si && (!stuck || t.step?.out)));
   }
 
   // ---------- home ----------
@@ -427,7 +431,7 @@
     check: checkCube, nextface: () => setFace(S.face + 1),
     blankface: () => { const f = FACE_ORDER[S.face]; for (let i = 0; i < 9; i++) if (i !== 4) S.cube[f * 9 + i] = null; problems = null; setFace(S.face); },
     fixed: () => { S.cube = problems.fixable.state.slice(); problems = null; S.scramble = null; routes(S.cube); },
-    example: startExample,
+    example: () => startExample(),
     voice: () => { S.voice = !S.voice; toldTick = null; if (!S.voice) hush(); show(); },
     steps: stepsSheet, lost: lostSheet, routes: () => routes(S.start),
     rescan: () => {
@@ -444,6 +448,7 @@
     else if (d.go !== undefined) { if (sheet.open) sheet.close(); jump(+d.go); }
     else if (d.learn !== undefined) openLearn(d.route || learn.route, +d.learn);
     else if (d.case !== undefined) openCase(+d.case);
+    else if (d.stuck) startExample(d.stuck);
     else if (d.stage !== undefined) jump(ticks.findIndex(t => t.si === +d.stage));
     else if (d.cell !== undefined) { S.cell = +d.cell; drawEdit(); }
     else if (d.face !== undefined) setFace(+d.face);

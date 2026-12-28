@@ -11,12 +11,26 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
     for (const b of L) {
       beats++; seen[g.id + b.at] = 1; const words = b.say.replace(/\{(\d|W|Y)\}/g, 'yellow'); if (words.length > long.length) long = words;
       if (!(b.at >= 0 && b.at < n)) fail(tag + ': no such instruction', b); if (/undefined|NaN|\{[^WYF\d]|[A-Z]′/.test(b.say) || (/\{F\}/.test(b.say) && b.m === undefined)) fail(tag + ': bad words', b.say);
-      for (const q of b.glow) if (q.centre === undefined ? ![...C.EDGES, ...C.CORNERS].some(k => C.same(C.at(s, k), q.piece) && (q.col === undefined || q.piece.includes(q.col))) : ![4, 13, 22, 31, 40, 49].some(k => s[k] === q.centre)) fail(tag + ': lights up something that isn’t there', b);
+      for (const q of b.glow) if (q.line) { if (!C.same(q.line, [s[22], s[13]]) && b.m === undefined) fail(tag + ': line is not at the front-right', b); } else if (q.centre === undefined ? ![...C.EDGES, ...C.CORNERS].some(k => C.same(C.at(s, k), q.piece) && (q.col === undefined || q.piece.includes(q.col))) : ![4, 13, 22, 31, 40, 49].some(k => s[k] === q.centre)) fail(tag + ': lights up something that isn’t there', b);
       if (g.id === 'cross') { // the stage people find hardest: check each claim against the cube
         const o = x.focus[0].find(c => c !== 3), m = /centre\. It’s (.*?), so/.exec(b.say); if (m) { const f = 'FRBL'.split('').find(q => s[C.centre(q)] === o); if (m[1] !== SPOT[f]) fail('cross: wrong direction', b.say); }
         if (/already matches/.test(b.say) && !(C.at(s, 'UF')[1] === o && s[22] === o)) fail('cross: does not match', b.say);
         if (/two .* match/.test(b.say) && !['UF', 'UR', 'UB', 'UL'].some(k => C.same(C.at(s, k), [3, o]) && s[C.centre(k[1])] === o)) fail('cross: not lined up', b.say);
         if (/^Look at the side/.test(b.say) && !C.same(C.at(s, 'UF'), [3, o])) fail('cross: petal is not at the front', b.say);
+      }
+      if (x.out && g.id !== 'pairs') { // a stuck piece: is it where the words say, before and after it's lifted out?
+        const p = x.focus[0], T = g.id === 'corners' ? ['UFR', 'UFL', 'UBL', 'UBR'] : ['UF', 'UR', 'UB', 'UL'], low = g.id === 'corners' ? 'DFR' : 'FR', up = T.some(k => C.same(C.at(s, k), p));
+        if (/^Look at the four/.test(b.say) && !T.every(k => (g.id === 'corners' ? !C.at(s, k).includes(3) : C.at(s, k).includes(0)))) fail(tag + ': top is not as described', b.say);
+        if (/its own place/.test(b.say) !== (/^That means/.test(b.say) && ['DFR', 'DFL', 'DBL', 'DBR', 'FR', 'FL', 'BR', 'BL'].some(k => C.same(C.at(s, k), p) && C.same([...k].map(f => s[C.centre(f)]), p)))) fail(tag + ': wrong about its place', b.say);
+        if (/^Three turns|^Use the turns/.test(b.say) && !C.same(C.at(s, low), p)) fail(tag + ': not at the front-right', b.say);
+        if (/stays on top/.test(b.say) && !up || /is on top now/.test(b.say) && !up || /swings out/.test(b.say) && !C.same(C.at(s, 'UFR'), p)) fail(tag + ': not lifted out', b.say);
+      }
+      if (g.id === 'corners' && !x.out) {
+        const p = x.focus[0], up = ['UFR', 'UFL', 'UBL', 'UBR'].find(k => C.same(C.at(s, k), p)), held = C.same([3, s[22], s[13]], p);
+        if (/you’re holding the cube the right way/.test(b.say) && !held) fail('corners: not held the right way', b.say);
+        if (/it isn’t yet/.test(b.say) && (up === 'UFR' || !held)) fail('corners: says not in place but it is', b.say);
+        if (/already at the top|in the right place/.test(b.say) && (up !== 'UFR' || !held)) fail('corners: not above the line', b.say);
+        if (/swapped over/.test(b.say) !== (/in the right place/.test(b.say) && C.at(s, 'UFR')[0] === 3)) fail('corners: swapped wording', b.say);
       }
       if (b.m !== undefined) s = C.apply(s, x.moves[b.m].m);
     }

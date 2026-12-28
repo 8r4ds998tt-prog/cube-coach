@@ -86,10 +86,12 @@
       ],
     },
     corners: {
+      // two pictures under the third instruction, as turns of the top from the right place
+      show: { step: 2, pics: [['Yes: it’s above the line', ''], ['Not yet: keep turning the top', 'U']] },
       steps: [
-        'Keep the {Y} centre on top. Find a corner in the top layer with {W} on it.',
-        'Look at its other two colours. Turn the top until the corner is between the centres of those two colours.',
-        'Turn the whole cube until that corner is at the front-right.',
+        'Keep the {Y} centre on top. Find a corner in the top layer with {W} on it. If there are none, one is stuck on the bottom, so lift it out first.',
+        'Look at the corner’s other two colours, and find the two centres that match them. Turn the whole cube until one of those centres faces you and the other is on your right.',
+        'Turn the top until the corner is at the front-right, above the line where those two sides meet.',
         'See which way its {W} sticker points and pick that picture. Then do the same for the other corners.',
       ],
       until: 'Do this for all four corners, until the whole bottom layer is done.',
@@ -97,12 +99,12 @@
         { name: '{W} faces right', when: 'Three turns slot it straight in.', alg: "R U R'", only: ['DFR'] },
         { name: '{W} faces you', when: 'The same idea from the front.', alg: "F' U' F", only: ['DFR'] },
         { name: '{W} faces up', when: 'The first four turns tip it on its side. The last three slot it in.', alg: "R U2 R' U' R U R'", only: ['DFR'] },
-        { name: 'Stuck on the bottom', when: 'There are no {W} corners on top, but one on the bottom is twisted or in the wrong place. Hold it at the front-right and lift it out.', alg: "R U R'", rest: "U' R U R'", only: ['DFR'], after: AGAIN },
+        { name: 'Stuck on the bottom', stuck: true, when: 'There are no {W} corners on top, but one on the bottom is twisted or in the wrong place. Hold it at the front-right and lift it out.', alg: "R U R'", rest: "U' R U R'", only: ['DFR'], after: AGAIN },
       ],
     },
     middle: {
       steps: [
-        'Find an edge on top with no {Y} on it.',
+        'Find an edge on top with no {Y} on it. If there are none, one is stuck in the middle row, so knock it out first.',
         'Turn the top until the edge’s side sticker matches the centre below it. Hold that side towards you.',
         'Look at the edge’s top sticker. It matches the centre on your left or on your right, and that tells you which picture to use.',
         'Do the same until the middle row is full.',
@@ -111,7 +113,7 @@
       list: [
         { name: 'Top colour is on your right', when: 'The edge’s top sticker matches the centre on your right.', alg: RIGHT, only: ['FR'] },
         { name: 'Top colour is on your left', when: 'The edge’s top sticker matches the centre on your left.', alg: LEFT, only: ['FL'] },
-        { name: 'Stuck in the middle row', when: 'Every edge on top has {Y}, but one in the middle row is flipped or in the wrong place. Hold it at the front-right and knock it out.', alg: RIGHT, rest: 'U2 ' + RIGHT, only: ['FR'], after: AGAIN },
+        { name: 'Stuck in the middle row', stuck: true, when: 'Every edge on top has {Y}, but one in the middle row is flipped or in the wrong place. Hold it at the front-right and knock it out.', alg: RIGHT, rest: 'U2 ' + RIGHT, only: ['FR'], after: AGAIN },
       ],
     },
     ycross: {
@@ -171,7 +173,7 @@
     pairs: {
       steps: [
         'Pick a {W} corner, then find the edge with its other two colours. That’s a pair.',
-        'Find the slot between the centres of those two colours, and hold it at the front-right.',
+        'Turn the whole cube until one of those two centres faces you and the other is on your right. The slot is where those two sides meet.',
         'Turn the top until the corner is above that slot.',
         'Open the group below that fits, find your picture and do its turns. Then do the same for the other three pairs.',
       ],

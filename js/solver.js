@@ -174,7 +174,7 @@
           ? `Put the ${piece} at the top-front-right, directly above its home between the ${c(a)} and ${c(b)} centres. Then repeat R U R′ U′ until it drops in with ${c(W)} facing down. ${c(W)} ${facing} here, so it takes ${p.reps === 1 ? 'one round' : p.reps + ' rounds'}.`
           : `Put the ${piece} at the top-front-right, directly above its home between the ${c(a)} and ${c(b)} centres. ${c(W)} ${facing}, ${{ R: 'so three turns on the right slot it in.', F: 'so do the same thing from the front instead.', U: 'which is the awkward one: the first four turns tip it on its side, then the last three slot it in.' }[p.face]}`;
         S.step({ title: { R: 'Corner with white facing right', F: 'Corner with white facing you', U: 'Corner with white facing up' }[p.face].replace('white', c(W)), text, special: p.face === 'U', focus: [p.cols], pieces: `corner ${n + 1} of 4`, reps: p.reps > 1 ? p.reps : 0 },
-          [['setup', [...list(p.t), ...list(p.spin)]], ['alg', p.alg]]);
+          [['setup', [...list(p.spin), ...list(p.t)]], ['alg', p.alg]]);
       } else {
         const spin = SPINS.find(s => { const st = applyAll(S.st, s); return at(st, 'DFR').includes(W) && !home(st, 'DFR'); });
         const st = applyAll(S.st, spin), cols = at(st, 'DFR');

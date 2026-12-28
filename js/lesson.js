@@ -50,14 +50,22 @@
     } else if (id === 'corners') {
       const g = [P(piece)], [a, b] = piece.filter(n => n !== W);
       if (x.out) {
-        say('There are no {W} corners left on top, but the bottom isn’t finished. This corner is stuck there.', 0, g);
-        setup.forEach(m => go(m, 'Turn the whole cube so the stuck corner is at the front-right.', 2, g));
-        say('Three turns lift it out to the top.', 3, g); each(3, g); say('It’s on top now, so it can go in the normal way.', 3, g);
+        const own = same([W, col(ready, 'F'), col(ready, 'R')], piece);
+        say('Look at the four corners on top. None of them have {W} on them, but the {W} side isn’t finished.', 0, UC.map(n => P(at(st0, n))));
+        say(`That means one is stuck on the bottom. This one is ${own ? 'in its own place, but it’s twisted' : 'in the wrong place'}.`, 0, g);
+        setup.forEach(m => go(m, 'Turn the whole cube so the stuck corner is at the front-right, on the bottom.', 0, g));
+        say('Three turns lift it out. Another corner drops into its place, and that’s fine.', 0, g);
+        turns.forEach((m, i) => go(m, `${TURN[m.m]} ${['The corner comes up to the top.', 'The corner swings out of the way.', 'The corner stays on top.'][i]}`, 0, g));
+        say('The corner is on top now, with {W} on it. Start again from the first instruction and put it in the normal way.', 0, g);
       } else {
-        const wf = 'UFR'[at(ready, 'UFR').indexOf(W)];
+        const u = at(ready, 'UFR'), wf = 'UFR'[u.indexOf(W)], f = col(ready, 'F'), r = col(ready, 'R'), centres = [P(piece), K(f), K(r)], line = [...centres, { line: [f, r] }], tops = setup.filter(m => !isY(m));
         say('Find a corner in the top layer with {W} on it. We’ll use this one.', 0, g);
-        say(`Its other two colours are ${c(a)} and ${c(b)}, so it belongs between those two centres.`, 1, [P(piece), K(a), K(b)]);
-        setup.forEach(m => (isY(m) ? go(m, 'Turn the whole cube so the corner is at the front-right.', 2, g) : go(m, 'Turn the top until the corner is above its place, between those two centres.', 1, [P(piece), K(a), K(b)])));
+        say(`Its other two colours are ${c(a)} and ${c(b)}. Find the ${c(a)} centre and the ${c(b)} centre. They’re next to each other.`, 1, centres);
+        if (setup.some(isY)) setup.filter(isY).forEach(m => go(m, `Turn the whole cube so ${c(f)} faces you and ${c(r)} is on your right.`, 1, centres));
+        else say(`${c(f)} already faces you and ${c(r)} is on your right, so you’re holding the cube the right way.`, 1, centres);
+        say(tops.length ? 'Look at the line where those two sides meet. The corner has to be at the top of that line, and it isn’t yet.' : 'Look at the line where those two sides meet. The corner is already at the top of it.', 2, line);
+        tops.forEach(m => go(m, 'Turn the top until the corner is above the line.', 2, line));
+        say(`It has the same two colours as the sides it’s between, so it’s in the right place.${wf === 'U' ? ' They’re swapped over, but that’s fine.' : ''}`, 2, line);
         say(`Its {W} sticker ${{ R: 'faces right', F: 'faces you', U: 'faces up' }[wf]}. ${x.reps ? `Do the same four turns ${x.reps} times.` : { R: 'Three turns slot it in.', F: 'Three turns from the front slot it in.', U: 'Tip it on its side first, then slot it in.' }[wf]}`, 3, [P(piece, W)]);
         each(3, g);
         say(`Look underneath. ${k < 4 ? `The corner is in. ${left(4 - k)}` : 'The whole {W} side is done.'}`, 3, g, { under: true });
@@ -65,9 +73,12 @@
     } else if (id === 'middle') {
       const g = [P(piece)];
       if (x.out) {
-        say('Every edge on top has {Y} on it, but the middle row isn’t finished. This edge is stuck there.', 0, g);
-        setup.forEach(m => go(m, 'Turn the whole cube so the stuck edge is at the front-right.', 1, g));
-        say('These eight turns knock it out to the top.', 2, g); each(2, g); say('It’s on top now, so it can go in the normal way.', 3, g);
+        const own = same([col(ready, 'F'), col(ready, 'R')], piece);
+        say('Look at the four edges on top. They all have {Y} on them, but the middle row isn’t finished.', 0, UE.map(n => P(at(st0, n))));
+        say(`That means one is stuck in the middle row. This one is ${own ? 'in its own place, but it’s flipped' : 'in the wrong place'}.`, 0, g);
+        setup.forEach(m => go(m, 'Turn the whole cube so the stuck edge is at the front-right.', 0, g));
+        say('Use the turns that send an edge to the right. They put another edge in there and knock this one out.', 0, g);
+        each(0, g); say('The edge is on top now. Start again from the first instruction and put it in the normal way.', 0, g);
       } else {
         const [u, f] = piece, dir = col(ready, 'R') === u ? 'right' : 'left';
         say(`Find an edge on top with no {Y} on it. This one is ${c(f)} and ${c(u)}.`, 0, g);
@@ -113,7 +124,7 @@
       } else {
         const [a, b] = x.focus[1], inC = same(at(ready, 'DFR'), x.focus[0]), inE = same(at(ready, 'FR'), x.focus[1]);
         say(`The next pair is this {W} corner and this ${c(a)}-${c(b)} edge.`, 0, g);
-        setup.forEach(m => go(m, `Turn the whole cube so their slot, between ${c(a)} and ${c(b)}, is at the front-right.`, 1, [...g, K(a), K(b)]));
+        setup.forEach(m => go(m, `Turn the whole cube so ${c(col(ready, 'F'))} faces you and ${c(col(ready, 'R'))} is on your right. Their slot is where those sides meet.`, 1, [...g, K(a), K(b)]));
         say(inC && inE ? 'Both pieces are in their slot, but turned wrongly. Take them out, join them up and put them back.' : inC ? 'The corner is already in the slot. Lift it out to meet the edge, then slot them in together.' : inE ? 'The edge is already in the slot. Lift it out to meet the corner, then slot them in together.'
           : x.moves.length - setup.length <= 4 ? 'They’re ready to go. Open the slot, let the pair drop in, and close it.' : 'The first few turns join them up as a pair. The last three put them in the slot.', 2, g);
         each(3, g); say(k < 4 ? `The pair is in. ${left(4 - k)}` : 'All four pairs are in, so the bottom two layers are done.', 3, g);

@@ -24,12 +24,12 @@
     corners: {
       name: 'Corners', title: 'Finish the {W} layer', goal: 'Put the four {W} corners in, so the whole bottom layer is done.',
       look: 'Corners have three colours. Find one with {W} in the top layer. Its other two colours tell you which two centres it lives between.',
-      snags: [['{W} is facing straight up', 'It can’t go in directly. Tip it on its side first.'], ['There are no {W} corners on top, but the layer isn’t finished', 'One is twisted or in the wrong slot at the bottom. Bring it up and start it again.']],
+      snags: [['{W} is facing straight up', 'It can’t go in directly. Tip it on its side first.'], ['There are no {W} corners on top, but the layer isn’t finished', 'One is stuck on the bottom, twisted or in the wrong place. Three turns lift it out to the top, and then it goes in the normal way.', 'stuck']],
     },
     middle: {
       name: 'Middle', title: 'Fill the middle row', goal: 'Put four edges into the middle row, so the bottom two layers are done.',
       look: 'Look for edges on top with no {Y} on them. Those belong in the middle row.',
-      snags: [['Every edge on top has {Y}, but the middle isn’t finished', 'One is stuck in the middle row. Knock it out using the same turns, then put it in properly.'], ['An edge is in its own slot but flipped', 'Same fix. It takes two goes.']],
+      snags: [['Every edge on top has {Y}, but the middle isn’t finished', 'One is stuck in the middle row. The same eight turns knock it out to the top, and then it goes in the normal way.', 'stuck'], ['An edge is in its own slot but flipped', 'Same fix. It takes two goes.']],
     },
     ycross: {
       name: 'Top cross', title: 'Make the {Y} cross', goal: 'Get all four top edges showing {Y}. The corners don’t matter yet.',
