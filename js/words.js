@@ -41,6 +41,11 @@
       look: 'Turn the top slowly and count how many side stickers match their centres. You can always get two or four.',
       snags: [['The two that match are opposite each other', 'Do the turns once from there and you’ll get two neighbours.', /^Two opposite/], ['All four match', 'Nothing more to do in this stage.']],
     },
+    rescue: {
+      name: 'Way back', title: 'Get back on track', goal: 'Bring the bottom two layers back together.',
+      look: 'Hold the cube exactly like the picture before you start.',
+      snags: [['My cube doesn’t match the picture', 'Stop there. Tap My cube looks different, below, and I’ll work it out again from what you have.']],
+    },
     yplace: {
       name: 'Top corners', title: 'Put the top corners in place', goal: 'Get each corner to its own spot. It can still be twisted.',
       look: 'For each corner, compare its three colours with the three sides it touches. Ignore which way round it is.',
@@ -79,6 +84,7 @@
   };
   // captions for the two pictures at the start of each stage: what you have, and what you're aiming for
   const PICTURES = {
+    rescue: ['The bottom two layers have come apart', 'The bottom two layers are back together'],
     daisy: ['A scrambled cube', 'Four {W} petals round the {Y} centre'],
     cross: ['Your daisy, with the {W} petals on top', 'Seen from underneath: a {W} cross, and all the sides match'],
     direct: ['A scrambled cube', 'Seen from underneath: a {W} cross, and all the sides match'],

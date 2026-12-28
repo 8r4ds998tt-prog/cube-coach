@@ -259,7 +259,8 @@
   };
   WALK.yedges = [2, 'If not, stop when two match. The other two are swapped. Hold the cube as the picture shows, then do the turns.'];
   WALK.yplace = [2, 'If all four are in place, this stage is done. If one is, hold it at the front-right. If none are, hold the cube any way round.'];
-  const steps = (id, walking) => STAGE[id].steps.map((t, i) => (walking && WALK[id] && WALK[id][0] === i ? WALK[id][1] : t));
+  const RESCUE = ['Hold your cube exactly like the picture, with {Y} on top and the same colour facing you.', 'Do the turns one at a time. After each one, check your cube still matches the picture.', 'The bottom two layers come back together. Then the last few stages finish the cube.'];
+  const steps = (id, walking) => id === 'rescue' ? RESCUE : STAGE[id].steps.map((t, i) => (walking && WALK[id] && WALK[id][0] === i ? WALK[id][1] : t));
   const GROUP = { right: 'Corner on top, {W} facing right', front: 'Corner on top, {W} facing you', up: 'Corner on top, {W} facing up', corner: 'Corner already in the slot', edge: 'Edge already in the slot', both: 'Both in the slot, but wrong' };
   const AT = { UF: 'front', UR: 'right', UB: 'back', UL: 'left' }, FACE = { U: 'up', D: 'down', F: 'you', R: 'right' };
   let pairList = null;

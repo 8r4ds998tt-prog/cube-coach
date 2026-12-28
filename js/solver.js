@@ -429,6 +429,31 @@
     const moves = S.stages.flatMap(s => s.steps.flatMap(x => x.moves.map(m => m.m)));
     return { route, stages: S.stages, final: S.st, turns: count(moves), moves, solved: C.isSolved(S.st) };
   }
+  // A slip in Finish leaves the lower layers in pieces with very little really wrong. Look for the few turns that bring the bottom
+  // two layers back, then carry on from there with the usual last stages. Null if there's nothing near enough to be worth it.
+  let NEAR = null;
+  function rescue(state, opts = {}) {
+    const ids = C.STICKERS.map((_, i) => i), top = [...EDGES_U, ...CORN_U].flatMap(n => slot[n]), low = ids.filter(i => i > 8 && !top.includes(i)), ROUND = "R' D' R D";
+    const back = s => low.every(i => s[i] === s[Math.floor(i / 9) * 9 + 4]);
+    if (back(state)) return null; // the bottom two layers are fine, so the usual stages start at the right place already
+    NEAR ||= [...[1, 2, 3, 4, 5].map(k => ({ alg: Array(k).fill(ROUND).join(' '), reps: k, title: k === 1 ? 'Four turns' : `The same four turns, ${k} times` })), ...["D' R D", 'R D', 'D', 'R', "R'", "D'"].map(alg => ({ alg, title: 'Undo the slip' })),
+      ...['U', "U'", 'U2'].map(alg => ({ alg, title: 'Turn the top' })), ...['y', "y'", 'y2'].map(alg => ({ alg, title: 'Turn the whole cube' }))].map(t => ({ ...t, from: applyAll(ids, t.alg), n: t.alg[0] === 'y' ? 0 : parse(t.alg).length }));
+    const seen = new Set([state.join('')]); let open = [{ s: state, seq: [], n: 0 }], hits = [];
+    for (let d = 0; d < 4 && !hits.length; d++) {
+      const next = [];
+      for (const o of open) for (const t of NEAR) {
+        const s = t.from.map(i => o.s[i]), k = s.join(''); if (seen.has(k)) continue; seen.add(k);
+        const x = { s, seq: [...o.seq, t], n: o.n + t.n }; (back(s) ? hits : next).push(x);
+      }
+      open = next;
+    }
+    if (!hits.length) return null;
+    const best = min(hits.sort((a, b) => a.n - b.n).slice(0, 12).map(h => ({ ...h, rest: solve(h.s, 'daisy', opts) })), h => h.n + h.rest.turns), whole = solve(state, 'daisy', opts);
+    if (best.n + best.rest.turns >= whole.turns) return null;
+    const steps = best.seq.map(t => ({ title: t.title, text: '', focus: null, reps: t.reps, moves: parse(t.alg).map(m => ({ m, kind: 'alg' })) }));
+    const moves = [...steps.flatMap(x => x.moves.map(m => m.m)), ...best.rest.moves];
+    return { route: 'daisy', stages: [{ id: 'rescue', steps }, ...best.rest.stages.filter(g => g.steps.length)], final: best.rest.final, turns: best.n + best.rest.turns, back: best.n, moves, solved: best.rest.solved };
+  }
   // every arrangement of one corner and its edge around the front-right slot, with the shortest way home for each.
   // The top is assumed to be turned so the corner (or, if that's in the slot, the edge) sits above the slot: 41 in all.
   function pairCases() {
@@ -440,5 +465,5 @@
     for (const w of [0, 1, 2]) for (const f of [0, 1]) add('both', 'DFR', w, 'FR', f);
     return out;
   }
-  root.Solver = { solve, ROUTES, pairCases, OLL, EPLL };
+  root.Solver = { solve, rescue, ROUTES, pairCases, OLL, EPLL };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

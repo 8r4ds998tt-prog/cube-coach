@@ -179,8 +179,39 @@
   const cornerTwist = (n, cols, cent) => CW[n].map(k => cols[k]).findIndex(c => c === cent[0] || c === cent[3]);
   const edgeFlip = (n, cols, home) => (cols[0] === home.cols[0] ? 0 : 1);
 
+  // Work out blank stickers from the ones already filled in. Each piece exists once and fits only certain ways round, so a blank is
+  // sure when every way of finishing the cube gives it the same colour. `clash` means no real cube fits what's been entered.
+  function deduce(state) {
+    const cent = [0, 1, 2, 3, 4, 5].map(f => state[f * 9 + 4]), solved = solvedState(cent), out = state.slice(), sure = [];
+    const kinds = [EDGES, CORNERS].map(names => {
+      const pieces = names.map(n => at(solved, n)), ways = n => pieces.flatMap((cols, p) => (n.length === 2 ? [[0, 1], [1, 0]] : [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]).map(o => ({ p, cols: o.map(k => cols[k]) })))
+        .filter(w => w.cols.every((c, k) => state[slot[n][k]] == null || state[slot[n][k]] === c) && (n.length === 2 || sameTurn(n, w.cols, names[w.p], pieces[w.p])));
+      return { names, opts: names.map(ways) };
+    });
+    const empty = kinds.flatMap(k => k.names.filter((_, i) => !k.opts[i].length)); if (empty.length) return { state: out, sure, clash: true, where: empty };
+    // can every other place still be filled if this piece goes here?
+    const fits = (opts, s0, p0) => {
+      const used = new Map([[p0, s0]]), find = (s, seen) => { for (const p of new Set(opts[s].map(w => w.p))) { if (p === p0 || seen.has(p)) continue; seen.add(p); if (!used.has(p) || find(used.get(p), seen)) { used.set(p, s); return true; } } return false; };
+      return opts.every((_, s) => s === s0 || find(s, new Set()));
+    };
+    for (const k of kinds) { k.opts = k.opts.map((l, s) => { const ok = new Map(); return l.filter(w => { if (!ok.has(w.p)) ok.set(w.p, fits(k.opts, s, w.p)); return ok.get(w.p); }); }); if (k.opts.some(l => !l.length)) return { state: out, sure, clash: true, where: [] }; }
+    // few enough ways left: try them all, and keep only cubes that can really be solved
+    const LIMIT = 400, every = k => { const order = k.opts.map((_, i) => i).sort((a, b) => k.opts[a].length - k.opts[b].length), done = [], pick = [], used = new Set(); let steps = 0;
+      const go = d => { if (done.length > LIMIT || ++steps > 20000) return false; if (d === order.length) { done.push(pick.slice()); return true; } const s = order[d]; for (const w of k.opts[s]) { if (used.has(w.p)) continue; used.add(w.p); pick[s] = w; const ok = go(d + 1); used.delete(w.p); if (!ok) return false; } return true; };
+      return go(0) ? done : null; };
+    const E = every(kinds[0]), Q = E && every(kinds[1]); let full = null;
+    if (E && Q && E.length * Q.length <= LIMIT) {
+      const put = (st, k, l) => l.forEach((w, s) => slot[k.names[s]].forEach((i, j) => { st[i] = w.cols[j]; }));
+      full = E.flatMap(e => Q.map(q => { const st = state.slice(); put(st, kinds[0], e); put(st, kinds[1], q); return st; })).filter(st => check(st, String).ok); if (!full.length) full = null;
+    }
+    kinds.forEach(k => k.names.forEach((n, s) => slot[n].forEach((i, j) => {
+      if (state[i] != null) return; const c = new Set(full ? full.map(st => st[i]) : k.opts[s].map(w => w.cols[j])); if (c.size === 1) { out[i] = [...c][0]; sure.push(i); }
+    })));
+    return { state: out, sure, clash: false, where: [] };
+  }
+
   const WORD = { U: 'top', D: 'bottom', F: 'front', B: 'back', R: 'right', L: 'left' };
   const slotWords = n => [...n].map(c => WORD[c]).join('-');
 
-  root.Cube = { FACES, NORMAL, STICKERS, EDGES, CORNERS, slot, centre, at, move, apply, applyAll, parse, invert, invertAll, solvedState, isSolved, randomState, check, same, slotWords, rot };
+  root.Cube = { FACES, NORMAL, STICKERS, EDGES, CORNERS, slot, centre, at, move, apply, applyAll, parse, invert, invertAll, solvedState, isSolved, randomState, check, deduce, same, slotWords, rot };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

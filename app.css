@@ -114,6 +114,7 @@ details>.cases{padding-bottom:12px}li .cases{margin-top:8px}figure.case{margin:0
 .face u:nth-of-type(1){top:4px;left:26%;right:26%;height:6px}.face u:nth-of-type(2){right:4px;top:26%;bottom:26%;width:6px}.face u:nth-of-type(3){bottom:4px;left:26%;right:26%;height:6px}.face u:nth-of-type(4){left:4px;top:26%;bottom:26%;width:6px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;background:#16131c;padding:5px;border-radius:12px}
 .grid button{aspect-ratio:1;min-height:0;padding:0;border-radius:9px;background:var(--k,#77708a);color:var(--t);font-weight:750;font-size:18px}
+.grid button.auto{display:grid;place-items:center}.grid button.auto::after{content:"";width:12px;height:12px;border-radius:50%;background:var(--t);opacity:.75}
 .grid button.sel{box-shadow:inset 0 0 0 3px #16131c,0 0 0 4px #fff}
 .grid button.bad{background-image:repeating-linear-gradient(45deg,transparent 0 7px,#16131c66 7px 10px)}
 .pal{display:grid;grid-template-columns:1fr 1fr;gap:8px}

@@ -1,13 +1,13 @@
 {
   const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id), q = s => document.querySelector(s);
-  const VERSION = 16; // the same number as in sw.js
+  const VERSION = 17; // the same number as in sw.js
   const KEY = 'cube-coach-1', FACE_ORDER = [2, 1, 5, 4, 0, 3]; // front, right, back, left, top, bottom
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private browsing: just don't remember */ } } };
 
   // ---------- state ----------
   const blank = (cent = [0, 1, 2, 3, 4, 5]) => C.STICKERS.map(s => (s.i === 4 ? cent[s.f] : null));
   const S = Object.assign({
-    view: 'home', cube: blank(), face: 0, cell: 0, unlocked: false, scramble: null,
+    view: 'home', cube: blank(), auto: [], face: 0, cell: 0, unlocked: false, scramble: null,
     route: 'daisy', oneTrick: false, start: null, pos: 0, learnAt: null,
     speed: 'normal', stops: 'stage', spot: true, letters: false, voice: true, v: 2,
   }, valid(store.get()));
@@ -61,7 +61,7 @@
   // ---------- timeline ----------
   // one tick per thing the person does: read a stage card, look at something, or make a turn. S.pos is the next tick to do.
   function build() {
-    sol = Solver.solve(S.start, S.route, { oneTrick: S.oneTrick }); ticks = [];
+    sol = (S.short && !learn && Solver.rescue(S.start, { oneTrick: S.oneTrick })) || Solver.solve(S.start, S.route, { oneTrick: S.oneTrick }); ticks = [];
     let st = S.start; const real = sol.stages;
     real.forEach((g, si) => {
       ticks.push({ kind: 'intro', si, st, empty: !g.steps.length });
@@ -307,51 +307,74 @@
   const filled = () => S.cube.filter(x => x != null).length;
   function holdText(f) {
     const c = k => chip(cent(k)), C1 = k => chip(cent(k), true);
-    if (f === 0) return `Tip the cube forward so ${c(0)} faces you, with ${c(2)} underneath.`;
-    if (f === 3) return `Tip the cube back so ${c(3)} faces you, with ${c(2)} above it.`;
-    return `Hold ${c(0)} on top and turn the cube so the ${c(f)} centre faces you.`;
+    if (f === 0) return `Turn the cube back to ${c(2)} facing you, then tip the top towards you. Now ${c(0)} faces you and ${c(2)} is underneath.`;
+    if (f === 3) return `Go back to ${c(2)} facing you with ${c(0)} on top, then tip the top away from you. Now ${c(3)} faces you and ${c(2)} is above it.`;
+    return `Hold the cube with ${c(0)} on top and the ${c(f)} centre facing you.`;
   }
   function edit(face = S.face) {
     pause(); aim(''); learn = null; S.start = null; S.view = 'edit'; S.face = face; document.body.dataset.view = 'edit'; drawEdit(); lookAt(); save();
   }
   function lookAt(ms) { const [y, p] = LOOK[FACE_ORDER[S.face]]; view.look(y + (p === 0.3 ? -0.35 : -0.2), p, ms); }
+  // fill in what can be worked out from the squares entered by hand; done afresh after every change, so a corrected mistake corrects these too
+  let clash = null;
+  function workOut() {
+    S.auto.forEach(i => { S.cube[i] = null; }); const r = C.deduce(S.cube);
+    clash = r.clash ? r.where.flatMap(n => C.slot[n]) : null; S.auto = r.sure; S.cube = r.state;
+  }
   function drawEdit() {
-    const f = FACE_ORDER[S.face], bad = problems ? problems.problems.flatMap(p => p.stickers) : [];
+    const f = FACE_ORDER[S.face], bad = problems ? problems.problems.flatMap(p => p.stickers) : clash || [];
     Object.assign(view, { state: S.cube, glow: [], focus: null, arrow: null, label: '', letters: S.letters, marks: bad.length && bad.length < 9 ? bad : [f * 9 + S.cell] }); view.stop(); view.draw();
     $('back').textContent = 'Home'; $('now').innerHTML = '';
     const counts = COLOURS.map((_, i) => S.cube.filter(x => x === i).length), left = 54 - filled();
-    const cell = i => { const c = S.cube[f * 9 + i], fixed = i === 4 && !S.unlocked; return `<button data-cell="${i}" class="${i === S.cell ? 'sel ' : ''}${bad.includes(f * 9 + i) ? 'bad' : ''}" style="${c == null ? '' : `--k:${COLOURS[c].hex};`}--t:${c == null ? '#fff' : ink(c)}" ${fixed ? 'disabled style="opacity:1"' : ''} aria-label="Row ${Math.floor(i / 3) + 1}, column ${i % 3 + 1}, ${c == null ? 'blank' : nameOf(c)}">${S.letters && c != null ? nameOf(c)[0].toUpperCase() : ''}</button>`.replace(/style="([^"]*)" disabled style="opacity:1"/, 'style="$1;opacity:1" disabled'); };
+    const cell = i => { const c = S.cube[f * 9 + i], fixed = i === 4 && !S.unlocked; return `<button data-cell="${i}" class="${i === S.cell ? 'sel ' : ''}${bad.includes(f * 9 + i) ? 'bad' : ''}${S.auto.includes(f * 9 + i) ? ' auto' : ''}" style="${c == null ? '' : `--k:${COLOURS[c].hex};`}--t:${c == null ? '#fff' : ink(c)}" ${fixed ? 'disabled style="opacity:1"' : ''} aria-label="Row ${Math.floor(i / 3) + 1}, column ${i % 3 + 1}, ${c == null ? 'blank' : nameOf(c)}${S.auto.includes(f * 9 + i) ? ', worked out for you' : ''}">${S.letters && c != null ? nameOf(c)[0].toUpperCase() : ''}</button>`.replace(/style="([^"]*)" disabled style="opacity:1"/, 'style="$1;opacity:1" disabled'); };
     const mini = (F, k) => `<button data-face="${k}" class="${k === S.face ? 'on' : ''}" aria-label="${cap(SIDE[F])} side"${k === S.face ? ' aria-current="true"' : ''}><span class="mini">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => { const c = S.cube[F * 9 + i]; return `<i class="${bad.includes(F * 9 + i) ? 'bad' : ''}" style="${c == null ? '' : `--k:${COLOURS[c].hex}`}"></i>`; }).join('')}</span></button>`;
+    const gaps = k => S.cube.slice(FACE_ORDER[k] * 9, FACE_ORDER[k] * 9 + 9).filter(x => x == null).length, todo = [1, 2, 3, 4, 5].map(d => (S.face + d) % 6).find(gaps), full = !gaps(S.face);
     $('body').innerHTML = `${problems ? problemHtml() : ''}
-      <p>${holdText(f)} Match the coloured bars to the sides around it.</p>
+      <h2>Side ${S.face + 1} of 6: ${chip(cent(f))}</h2>
+      <ol><li>${holdText(f)}</li><li>The bars round the grid show which centre is on each side. Check they match your cube.</li><li>Tap the colour that goes in the outlined square. The outline then moves to the next one.</li></ol>${clash ? `<div class="problem"><h3>That doesn’t fit</h3><p>${clash.length ? 'The striped squares belong to a piece that no cube has.' : 'No cube can have all the colours you’ve entered so far.'} Check them against your cube, and tap any square to change it.</p><p>If most of this side looks wrong, it was probably held a different way up. Open Other ways to fill it in, tap Clear this side, and hold the cube as step 1 says.</p></div>` : ''}${S.auto.length ? `<p class="soft">${S.auto.length} square${S.auto.length === 1 ? ' is' : 's are'} marked with a dot. I worked ${S.auto.length === 1 ? 'it' : 'them'} out from the others, so you can skip ${S.auto.length === 1 ? 'it' : 'them'}.</p>` : ''}
       <div class="paint"><div class="face">${AROUND[f].map(k => `<u style="--k:${COLOURS[cent(k)].hex}"></u>`).join('')}<div class="grid">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(cell).join('')}</div></div>
       <div class="pal">${[3, 0, 4, 1, 5, 2].map(i => `<button data-paint="${i}" style="--k:${COLOURS[i].hex};--t:${ink(i)}">${cap(nameOf(i))}<small>${counts[i]} of 9</small></button>`).join('')}</div></div>
       <div class="faces">${FACE_ORDER.map(mini).join('')}</div>
-      <div class="row">${S.face < 5 ? '<button data-act="nextface">Next side</button>' : ''}<button data-act="check" class="${left ? '' : 'go'}"${left ? ' disabled' : ''}>${left ? `${left} stickers to go` : 'Solve this cube'}</button></div>
+      <div class="stack">${left ? `${todo === undefined ? '' : `<button data-face="${todo}" class="${full ? 'go' : ''}">${full ? 'This side’s done. Next: ' : 'Skip to '}${nameOf(cent(FACE_ORDER[todo]))}</button>`}<p class="soft">${left} sticker${left === 1 ? '' : 's'} to go. When they’re all in, I’ll check them and show you what to do next.</p>` : `${S.auto.length ? '<p><strong>Compare the dotted squares with your cube.</strong> Tap through the six small pictures above to see each side. If one is different, a colour you entered is wrong.</p>' : ''}<button data-act="check" class="go">${problems ? 'Check it again' : S.auto.length ? 'They match. Check my cube' : 'All done. Check my cube'}</button>`}</div>
       <details${S.unlocked ? ' open' : ''}><summary>Other ways to fill it in</summary><div class="stack">${toggle('unlocked', 'My cube’s centres are arranged differently')}${S.unlocked ? '<p class="soft">Tap a centre, then its real colour. The two centres swap.</p>' : ''}
       ${toggle('letters', 'Show colour letters on stickers')}<button data-act="blankface">Clear this side</button><button data-act="new">Clear the whole cube</button></div></details>`;
   }
   function problemHtml() {
-    const fx = problems.fixable;
-    return problems.problems.map((p, i) => `<div class="problem"><h3>${p.title}</h3><p>${p.text}</p>${p.stickers.length ? `<button data-show="${i}">Show me</button>` : ''}</div>`).join('')
+    const fx = problems.fixable, g = problems.guess, box = (p, i) => `<div class="problem"><h3>${p.title}</h3><p>${p.text}</p>${p.stickers.length ? `<button data-show="${i}">Show me</button>` : ''}</div>`, l = problems.problems.map(box), n = l.length - 1;
+    if (g) return `<h2>Nearly there</h2><div class="problem"><h3>${g.title}</h3><p>${g.text}</p><button data-act="guess" class="go">Yes, fix it for me</button></div>${`<details><summary>What didn’t match</summary>${l.join('')}</details>`}`;
+    return `<h2>Something doesn’t match yet</h2><p>That’s usually one side entered the wrong way up, or a sticker or two in the wrong colour. Start with this one:</p>${l[0]}${n > 0 ? `<details><summary>${n} more, which may go once that’s fixed</summary>${l.slice(1).join('')}</details>` : ''}`
       + (fx ? `<div class="problem"><h3>If your cube really does look like this</h3><p>Check the colours first, because that’s the usual cause. If they’re all right, the cube needs a one-off fix by hand:</p><ol>${fx.steps.map(s => `<li>${s.text}</li>`).join('')}</ol><p>Hold ${chip(cent(0))} on top with ${chip(cent(2))} facing you while you do it.</p><button data-act="fixed">I’ve done that, carry on</button></div>` : '');
   }
   function paint(c) {
     const i = FACE_ORDER[S.face] * 9 + S.cell;
     if (S.cell === 4) {
       if (!S.unlocked) { S.cell = 5; return drawEdit(); }
-      const j = [4, 13, 22, 31, 40, 49].find(k => S.cube[k] === c), old = S.cube[i]; S.cube[i] = c; S.cube[j] = old;
+      const j = [4, 13, 22, 31, 40, 49].find(k => S.cube[k] === c), old = S.cube[i]; S.cube[i] = c; S.cube[j] = old; workOut();
     } else {
-      S.cube[i] = c; S.cell = Math.min(8, S.cell + (S.cell === 3 ? 2 : 1));
+      const at = S.cell, was = S.cube[i], base = i - at; S.auto = S.auto.filter(k => k !== i); S.cube[i] = c; workOut();
+      const gap = [1, 2, 3, 4, 5, 6, 7, 8].map(d => (at + d) % 9).find(k => S.cube[base + k] == null); // on to the next blank, or the next square when changing one
+      S.cell = was == null ? gap ?? at : Math.min(8, at + (at === 3 ? 2 : 1));
     }
     problems = null; const y = $('body').scrollTop; drawEdit(); $('body').scrollTop = y; save();
   }
   function setFace(k, cell) { S.face = k; const f = FACE_ORDER[k]; const gap = [0, 1, 2, 3, 5, 6, 7, 8].find(i => S.cube[f * 9 + i] == null); S.cell = cell ?? gap ?? 0; drawEdit(); lookAt(); save(); }
+  // most mistakes are one side entered turned round, or a sticker or two in the wrong colour: if exactly one such change makes a real cube, offer it
+  const TURNED = [6, 3, 0, 7, 4, 1, 8, 5, 2];
+  function guess(cube) {
+    const good = s => C.check(s, nameOf).ok, hits = new Map(), add = (s, title, text, face, cell) => { if (good(s)) hits.set(s.join(), { state: s, title, text, face, cell }); };
+    const turn = (s, f, k) => { let t = s; for (; k; k--) { const u = t; t = u.slice(); TURNED.forEach((from, i) => { t[f * 9 + i] = u[f * 9 + from]; }); } return t; }, side = f => chip(cent(f));
+    for (let f = 0; f < 6; f++) for (let k = 1; k < 4; k++) add(turn(cube, f, k), `The ${side(f)} side looks turned round`, 'All its colours fit if that side is turned. It was probably held a different way when you filled it in.', f);
+    if (!hits.size) for (let f = 0; f < 6; f++) for (let g = f + 1; g < 6; g++) for (let k = 1; k < 4; k++) for (let j = 1; j < 4; j++) add(turn(turn(cube, f, k), g, j), `The ${side(f)} and ${side(g)} sides look turned round`, 'All their colours fit if those two sides are turned. They were probably held a different way when you filled them in.', f);
+    const where = i => `${side(Math.floor(i / 9))} side, row ${Math.floor(i % 9 / 3) + 1}, square ${i % 3 + 1}`;
+    if (!hits.size) for (let i = 0; i < 54; i++) if (i % 9 !== 4) for (let c = 0; c < 6; c++) if (c !== cube[i]) { const s = cube.slice(); s[i] = c; add(s, 'One sticker looks wrong', `${where(i)}: you have ${chip(cube[i])}, but it should be ${chip(c)}. Check it on your cube.`, Math.floor(i / 9), i % 9); }
+    if (!hits.size) for (let i = 0; i < 54; i++) for (let j = i + 1; j < 54; j++) if (i % 9 !== 4 && j % 9 !== 4 && cube[i] !== cube[j]) { const s = cube.slice(); [s[i], s[j]] = [s[j], s[i]]; add(s, 'Two stickers look swapped', `${where(i)} should be ${chip(cube[j])}, and ${where(j)} should be ${chip(cube[i])}. Check them on your cube.`, Math.floor(i / 9), i % 9); }
+    return hits.size === 1 ? [...hits.values()][0] : null;
+  }
   function checkCube() {
-    const r = C.check(S.cube, nameOf);
+    const r = C.check(S.cube, nameOf); if (!r.ok) r.guess = guess(S.cube);
     if (r.ok) { problems = null; S.scramble = null; return routes(S.cube); }
-    problems = r; drawEdit(); $('body').scrollTop = 0;
-    if (r.fixable) { view.marks = r.fixable.steps.flatMap(s => s.stickers); view.label = 'Front'; view.look(CubeView.REST.yaw); }
+    problems = r; if (r.guess) { S.face = FACE_ORDER.indexOf(r.guess.face); S.cell = r.guess.cell ?? 0; } drawEdit(); if (r.guess) lookAt(); $('body').scrollTop = 0;
+    if (r.fixable && !r.guess) { view.marks = r.fixable.steps.flatMap(s => s.stickers); view.label = 'Front'; view.look(CubeView.REST.yaw); }
   }
 
   // ---------- choosing a route ----------
@@ -363,17 +386,19 @@
     Object.assign(view, { state: S.start, glow: [], focus: null, arrow: null, marks: [], label: 'Front', letters: S.letters }); view.stop(); view.look(CubeView.REST.yaw);
     $('back').textContent = 'Edit'; $('now').innerHTML = '';
     if (C.isSolved(S.start)) { $('body').innerHTML = '<h2>This cube is already solved</h2><p>Give it a scramble and come back, or practise on one of ours.</p><div class="stack"><button data-act="practise" class="go">Practise on a scramble</button><button data-act="new">Enter another cube</button></div>'; return; }
+    const near = S.scramble ? null : Solver.rescue(S.start, { oneTrick: S.oneTrick });
     options = Object.fromEntries(Object.keys(ROUTES).map(k => [k, Solver.solve(S.start, k, { oneTrick: S.oneTrick }).turns])); const max = Math.max(...Object.values(options));
-    $('body').innerHTML = `${S.scramble ? `<h3>Scramble a solved cube to match</h3><p>Hold ${chip(cent(0))} on top and ${chip(cent(2))} facing you, then do these turns. Or just watch.</p><p class="scr">${S.scramble.map(glyph).join(' ')}</p>` : ''}
-      <h2>How do you want to solve it?</h2><div class="stack" role="radiogroup" aria-label="Route">${Object.entries(ROUTES).map(([k, r]) => `<button class="route" role="radio" data-route="${k}" aria-checked="${S.route === k}"><strong><span>${r.name}</span><span>${options[k]} turns</span></strong><i style="--w:${options[k] / max * 100}%"></i><span>${rich(r.text)}</span></button>`).join('')}</div>
+    const done = Solver.solve(S.start, S.route, { oneTrick: S.oneTrick }).stages, from = done.findIndex(g => g.steps.length);
+    $('body').innerHTML = `${near ? `<h2>There’s a short way back</h2><p>Your cube only came apart near the end. ${near.back} turns put the bottom two layers back together, and then the last stages finish it. That’s ${near.turns} turns in all, and you don’t start again.</p><p>Hold it with ${chip(cent(0))} on top and ${chip(cent(2))} facing you, then tap the button.</p><div class="stack"><button data-act="short" class="go">Show me the way back</button></div>` : S.scramble ? '' : `<h2>Your cube is fine</h2><p>It can be solved. ${from > 0 ? `The first ${from === 1 ? 'stage is' : `${from} stages are`} already done, so you’ll start at ${STAGES[done[from].id].name}.` : 'I’ll show you every turn from here.'} Hold it with ${chip(cent(0))} on top and ${chip(cent(2))} facing you.</p>`}${S.scramble ? `<h3>Scramble a solved cube to match</h3><p>Hold ${chip(cent(0))} on top and ${chip(cent(2))} facing you, then do these turns. Or just watch.</p><p class="scr">${S.scramble.map(glyph).join(' ')}</p>` : ''}
+      ${near ? '<h3>Or solve it from the beginning</h3>' : S.scramble ? '<h2>How do you want to solve it?</h2>' : '<h3>Pick a way to solve it, then tap Start solving</h3>'}<div class="stack" role="radiogroup" aria-label="Route">${Object.entries(ROUTES).map(([k, r]) => `<button class="route" role="radio" data-route="${k}" aria-checked="${S.route === k}"><strong><span>${r.name}</span><span>${options[k]} turns</span></strong><i style="--w:${options[k] / max * 100}%"></i><span>${rich(r.text)}</span></button>`).join('')}</div>
       ${S.route === 'pairs' ? '' : toggle('oneTrick', 'Repeat one set of turns for the first corners. More turns, less to remember.')}
-      <div class="stack"><button data-act="start" class="go">Start solving</button></div>`;
+      <div class="stack"><button data-act="start" class="${near ? '' : 'go'}">Start solving</button></div>`;
   }
   function startPlay(keep) {
     if (!keep) S.pos = 0;
-    S.view = 'play'; document.body.dataset.view = 'play'; $('back').textContent = learn ? 'Back' : 'My cube'; lastStep = null; build(); show(); awake();
+    S.view = 'play'; document.body.dataset.view = 'play'; $('back').textContent = learn ? 'Back' : 'My cube'; lastStep = null; build(); if (!keep && !learn) S.pos = Math.max(0, ticks.findIndex(t => !t.empty)); show(); awake(); // begin at the first stage that needs doing
   }
-  function practise() { const r = C.randomState([0, 1, 2, 3, 4, 5]); S.cube = r.state; S.scramble = r.scramble; problems = null; routes(r.state); }
+  function practise() { const r = C.randomState([0, 1, 2, 3, 4, 5]); S.cube = r.state; S.auto = []; S.scramble = r.scramble; problems = null; routes(r.state); }
 
   // ---------- following along without entering a cube ----------
   let thumbs = [];
@@ -501,12 +526,12 @@
     if (learn) { Object.assign(S, learn.keep); learn = null; }
     if (S.view !== 'home') resumeView = S.view;
     S.view = 'home'; document.body.dataset.view = 'home'; save(); const me = ++demo;
-    const canResume = S.start && resumeView === 'play', part = S.cube.filter(x => x != null).length > 6 && !canResume, at = S.learnAt;
+    const canResume = S.start && resumeView === 'play', part = S.cube.filter(x => x != null).length > 6 && !canResume, at = S.learnAt, whole = !S.scramble && S.cube.every(x => x != null);
     const route = ([k, r]) => { const si = at && at.route === k && r.stages[at.si] ? at.si : 0; return `<button data-learn="${si}" data-route="${k}" class="way"><strong>${r.name}</strong><small>${si ? `Carry on at stage ${si + 1} of ${r.stages.length}` : r.short}</small></button>`; };
     $('body').innerHTML = `<h1>Cube Coach</h1><p>Pick a way to solve it and follow along with your own cube.</p>
       <div class="stack ways">${Object.entries(ROUTES).map(route).join('')}</div>
       <p>Stuck? Show me your cube’s colours and I’ll solve it from there.</p>
-      <div class="row">${canResume ? '<button data-act="resume" class="go">Carry on solving my cube</button>' : ''}<button data-act="${part ? 'continue' : 'new'}" class="${part ? 'go' : ''}">${part ? 'Finish entering my cube' : 'Enter my cube'}</button><button data-act="practise">Practise on a scramble</button></div>`;
+      <div class="row">${canResume ? '<button data-act="resume" class="go">Carry on solving my cube</button>' : ''}${whole ? `<button data-act="mycube" class="${canResume ? '' : 'go'}">Use the cube I entered</button><button data-act="new">Enter my cube again</button>` : `<button data-act="${part ? 'continue' : 'new'}" class="${part ? 'go' : ''}">${part ? 'Finish entering my cube' : 'Enter my cube'}</button>`}<button data-act="practise">Practise on a scramble</button></div>`;
     Object.assign(view, { state: C.solvedState(), glow: [], focus: null, arrow: null, marks: [], label: '', letters: false }); view.look(CubeView.REST.yaw, CubeView.REST.pitch, 0); view.draw();
     if (CubeView.calm.matches) { view.state = C.applyAll(C.solvedState(), "R U F' L"); view.draw(); return; }
     (async () => { const seq = "R U R' U' F' L F R2 U".split(' '), all = [...seq, ...C.invertAll(seq)]; for (let i = 0; me === demo && S.view === 'home'; i++) { await wait(260); if (me !== demo || S.view !== 'home') return; if (!(await view.play(all[i % all.length], 620))) return; } })();
@@ -515,11 +540,12 @@
   // ---------- events ----------
   const ACT = {
     close: () => sheet.close(), home: () => { S.learnAt = null; homeView(); },
-    new: () => { S.cube = blank(S.unlocked ? [0, 1, 2, 3, 4, 5].map(f => (S.start || S.cube)[f * 9 + 4]) : undefined); S.cell = 0; problems = null; S.scramble = null; edit(0); },
-    continue: () => edit(S.face), practise, start: () => startPlay(), resume: () => startPlay(true), restart: () => jump(0),
+    new: () => { S.auto = []; clash = null; S.cube = blank(S.unlocked ? [0, 1, 2, 3, 4, 5].map(f => (S.start || S.cube)[f * 9 + 4]) : undefined); S.cell = 0; problems = null; S.scramble = null; edit(0); },
+    continue: () => edit(S.face), mycube: () => { edit(S.face); checkCube(); }, practise, start: () => { S.short = false; startPlay(); }, short: () => { S.short = true; startPlay(); },
+    guess: () => { S.auto = []; clash = null; S.cube = problems.guess.state; problems = null; checkCube(); }, resume: () => startPlay(true), restart: () => jump(0),
     check: checkCube, nextface: () => setFace(S.face + 1),
-    blankface: () => { const f = FACE_ORDER[S.face]; for (let i = 0; i < 9; i++) if (i !== 4) S.cube[f * 9 + i] = null; problems = null; setFace(S.face); },
-    fixed: () => { S.cube = problems.fixable.state.slice(); problems = null; S.scramble = null; routes(S.cube); },
+    blankface: () => { const f = FACE_ORDER[S.face]; for (let i = 0; i < 9; i++) if (i !== 4) S.cube[f * 9 + i] = null; S.auto = S.auto.filter(i => Math.floor(i / 9) !== f); workOut(); problems = null; setFace(S.face); },
+    fixed: () => { S.auto = []; S.cube = problems.fixable.state.slice(); problems = null; S.scramble = null; routes(S.cube); },
     example: () => startExample(), wayback: wayBack,
     voice: () => { S.voice = !S.voice; toldTick = null; if (!S.voice) hush(); show(); },
     steps: stepsSheet, lost: lostSheet, kinds: kindsSheet, two: twoSheet, routes: () => routes(S.start),
@@ -528,7 +554,7 @@
       const front = S.start[22]; let st = tick().st;
       let spin = ['', 'y', "y'", 'y2'].find(s => { const x = C.applyAll(st, s); return x[22] === front && x[4] === S.start[4]; });
       if (spin === undefined) { st = ticks[stepStart(S.pos)].st; spin = ['', 'y', "y'", 'y2'].find(s => C.applyAll(st, s)[22] === front); }
-      S.cube = C.applyAll(st, spin || ''); S.scramble = null; problems = null; S.cell = 0; edit(0);
+      S.auto = []; clash = null; S.cube = C.applyAll(st, spin || ''); S.scramble = null; problems = null; S.cell = 0; edit(0);
     },
   };
   document.addEventListener('click', e => {

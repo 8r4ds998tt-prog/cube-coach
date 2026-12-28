@@ -19,7 +19,11 @@
     const isY = m => m.m[0] === 'y', each = (n, glow, last) => turns.forEach((m, i) => go(m, i === turns.length - 1 && last ? `${TURN[m.m]} ${last}` : TURN[m.m], n, glow));
     const ready = setup.length ? states[setup.length] : st0; // just before the main turns
 
-    if (id === 'daisy') {
+    if (id === 'rescue') {
+      if (first) say(`Hold your cube exactly like this, with {Y} on top and ${c(col(st0, 'F'))} facing you.`, 0, [K(Y), K(col(st0, 'F'))]);
+      alg.forEach((m, i) => go(m, isY(m) ? `Turn the whole cube so ${c(col(states[i + 1], 'F'))} faces you. Keep {Y} on top.` : `${x.reps > 1 && i % 4 === 0 ? `Round ${i / 4 + 1} of ${x.reps}. ` : ''}${TURN[m.m]}`, 1));
+      if (['DF', 'DR', 'DB', 'DL', 'DFR', 'DFL', 'DBL', 'DBR', 'FR', 'FL', 'BR', 'BL'].every(n => home(end, n))) say('The bottom two layers are back together.', 2);
+    } else if (id === 'daisy') {
       const o = piece.find(n => n !== W), n = find(st0, C.EDGES, piece), g = [P(piece)];
       if (first) say('Hold the cube with the {Y} centre on top. You’re going to put four {W} petals round it.', 0, [K(Y)]);
       say(`Find an edge with {W} on it. We’ll use the one with ${c(o)} on its other side. It’s ${place(n)}.`, 1, g);
