@@ -105,3 +105,9 @@ for (let i = 0; i < N; i++) for (const r in Words.ROUTES) { const e = byGuide(C.
 if (Object.keys(why).length) fail('following the guide', why);
 console.log(`${n} cases checked, ${N} random cubes solved by following only the guide on each route, ${Object.keys(fits).length} different cases used, ${bad} failures`);
 process.exitCode = bad ? 1 : 0;
+// the Dot, L and Line buttons: what each says about lining up and what comes next has to be true of its picture and its turns
+for (const id of ['ycross', 'eo']) Cases.STAGE[id].jumps.forEach(([name, i]) => {
+  const c = Cases.list(id)[i], up = s => ['UF', 'UR', 'UB', 'UL'].filter(k => Cube.at(s, k)[0] === 0).join(), s = Cases.start(id, c, [0, 1, 2, 3, 4, 5]), now = up(s), after = up(Cube.applyAll(s, c.alg)).split(',').filter(Boolean);
+  const next = after.length === 4 ? 'cross' : after.length !== 2 ? '?' : after.join().replace(/U/g, '').match(/^(F,B|R,L)$/) ? 'Line' : 'L', want = /cross/.test(c.hold) ? 'cross' : /tap Line/.test(c.hold) ? 'Line' : 'L';
+  if (now !== { Dot: '', L: 'UB,UL', Line: 'UR,UL' }[name] || next !== want) { console.log('jump button wrong:', id, name, now, next, want); process.exitCode = 1; } else console.log(id, name, 'gives', next);
+});

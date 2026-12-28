@@ -35,6 +35,8 @@
   const DOWN = 'Seen from underneath: that petal is now part of the cross';
   const AGAIN = 'Now it’s one of the other pictures';
 
+  const DOT = 'No edge has {Y} facing up. Hold the cube any way round.', LSHAPE = 'Turn the top until the two {Y} edges are at the back and the left.', ROW = 'Turn the top until the two {Y} edges run from left to right.';
+
   const STAGE = {
     daisy: {
       steps: [
@@ -103,6 +105,7 @@
       ],
     },
     middle: {
+      jumps: [['Go left', 1], ['Go right', 0]], // buttons that stay on screen, each opening one of the pictures below
       show: { step: 0, pics: cent => [['Use it: no {Y}', 1, 2], ['Skip it: {Y} on top', 0, 2], ['Skip it: {Y} on the side', 2, 0]].map(([name, up, side]) => { const state = goal('corners', cent); state[slot.UF[0]] = cent[up]; state[slot.UF[1]] = cent[side]; return { name, state, glow: [{ piece: [cent[up], cent[side]] }] }; }) },
       steps: [
         'Pick one of the four edges in the top layer. Check the sticker on top, then the one on the side. If either is {Y}, skip it and check the next edge. If neither is, use that one.',
@@ -113,22 +116,23 @@
       ],
       until: 'Do this for all four edges, until the bottom two layers are done.',
       list: [
-        { name: 'Top colour is on your right', way: 'right', when: 'The edge’s top sticker matches the centre on your right.', alg: RIGHT, only: ['FR'] },
-        { name: 'Top colour is on your left', way: 'left', when: 'The edge’s top sticker matches the centre on your left.', alg: LEFT, only: ['FL'] },
+        { name: 'Top colour is on your right', hold: 'Before you start, hold the cube so the edge is at the top, facing you, and its side sticker matches the centre below it. Its top sticker should match the centre on your right. Your colours may be different from the picture.', when: 'The edge’s top sticker matches the centre on your right.', alg: RIGHT, only: ['FR'] },
+        { name: 'Top colour is on your left', hold: 'Before you start, hold the cube so the edge is at the top, facing you, and its side sticker matches the centre below it. Its top sticker should match the centre on your left. Your colours may be different from the picture.', when: 'The edge’s top sticker matches the centre on your left.', alg: LEFT, only: ['FL'] },
         { name: 'Stuck in the middle row', snag: 0, when: 'Every edge on top has {Y}, but one in the middle row is flipped or in the wrong place. Hold it at the front-right and bring it up to the top.', alg: RIGHT, rest: 'U2 ' + RIGHT, only: ['FR'], after: AGAIN },
       ],
     },
     ycross: {
+      jumps: [['Dot', 0], ['L', 1], ['Line', 2]],
       steps: [
-        'Look only at the four edges next to the {Y} centre. Ignore the corners.',
+        'Look only at the four edges touching the {Y} centre, and count how many have {Y} facing up. Ignore the corners, even if they’re {Y}.',
         'If all four are {Y}, this stage is done. If not, turn the top until it looks like one of the pictures.',
         'Do the turns and look again. The dot turns into the L, the L into the line, and the line into the cross.',
       ],
       until: 'It’s the same six turns every time. From a dot you’ll do them three times, from an L twice, and from a line once.',
       list: [
-        { name: 'Dot', when: 'Only the centre is {Y}. Hold the cube any way round.', alg: LINE, rest: `U2 ${LINE} ${LINE}`, after: 'Now find the L shape' },
-        { name: 'L shape', when: 'Two {Y} edges at the back and left, like nine o’clock.', alg: LINE, rest: LINE, after: 'Now find the line' },
-        { name: 'Line', when: 'Two {Y} edges running left to right.', alg: LINE },
+        { name: 'Dot', first: DOT, hold: 'These six turns give you an L. Look at the top again, then tap L.', when: 'Only the centre is {Y}. Hold the cube any way round.', alg: LINE, rest: `U2 ${LINE} ${LINE}`, after: 'Now find the L shape' },
+        { name: 'L shape', first: LSHAPE, hold: 'These six turns give you the line. Look at the top again, then tap Line.', when: 'Two {Y} edges at the back and left, like nine o’clock.', alg: LINE, rest: LINE, after: 'Now find the line' },
+        { name: 'Line', first: ROW, hold: 'These six turns give you the {Y} cross, and that finishes this stage.', when: 'Two {Y} edges running left to right.', alg: LINE },
       ],
     },
     yedges: {
@@ -182,15 +186,16 @@
       until: 'Do this for all four pairs. If a piece is trapped in a different slot, hold that slot at the front-right, do R U R′ to lift it out, and look again.',
     },
     eo: {
+      jumps: [['Dot', 0], ['L', 1], ['Line', 2]],
       steps: [
-        'Look only at the four edges next to the {Y} centre. Ignore the corners.',
+        'Look only at the four edges touching the {Y} centre, and count how many have {Y} facing up. Ignore the corners, even if they’re {Y}.',
         'If all four are {Y}, this stage is done. If not, turn the top until it looks like one of the pictures, then do its turns.',
       ],
       until: 'You’re done when there’s a {Y} cross on top.',
       list: [
-        { name: 'Dot', when: 'Only the centre is {Y}. Hold the cube any way round.', alg: LINE, rest: 'U2 ' + ELL, after: 'Now find the L shape' },
-        { name: 'L shape', when: 'Two {Y} edges at the back and left, like nine o’clock.', alg: ELL },
-        { name: 'Line', when: 'Two {Y} edges running left to right.', alg: LINE },
+        { name: 'Dot', first: DOT, hold: 'These six turns give you an L. Look at the top again, then tap L.', when: 'Only the centre is {Y}. Hold the cube any way round.', alg: LINE, rest: 'U2 ' + ELL, after: 'Now find the L shape' },
+        { name: 'L shape', first: LSHAPE, hold: 'These six turns give you the {Y} cross, and that finishes this stage.', when: 'Two {Y} edges at the back and left, like nine o’clock.', alg: ELL },
+        { name: 'Line', first: ROW, hold: 'These six turns give you the {Y} cross, and that finishes this stage.', when: 'Two {Y} edges running left to right.', alg: LINE },
       ],
     },
     co: {

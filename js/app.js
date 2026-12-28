@@ -1,6 +1,6 @@
 {
   const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id), q = s => document.querySelector(s);
-  const VERSION = 10; // the same number as in sw.js
+  const VERSION = 11; // the same number as in sw.js
   const KEY = 'cube-coach-1', FACE_ORDER = [2, 1, 5, 4, 0, 3]; // front, right, back, left, top, bottom
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private browsing: just don't remember */ } } };
 
@@ -399,19 +399,22 @@
   }
   const asStep = c => ({ moves: C.parse(c.alg).map(m => ({ m, kind: 'alg' })), reps: c.reps });
   const SHORT = { U: 'Top ←', "U'": 'Top →', R: 'Right ↑', "R'": 'Right ↓', L: 'Left ↓', "L'": 'Left ↑', F: 'Front ↻', "F'": 'Front ↺' };
-  // Go left and Go right stay on screen through the middle stage. They open that set of turns at its first turn, and
-  // learn.ret remembers where you were: a step in an example, or in your own solve.
+  // Some stages keep buttons on screen for the turns you need again and again (`jumps` in cases.js). Each opens that set of
+  // turns, and learn.ret remembers where you were: a step in an example, or in your own solve.
+  let waysFor = '';
   function drawWays() {
-    const on = (S.view === 'learn' ? caseStage() : sol.stages[tick().si].id) === 'middle' && (S.view === 'learn' || tick().kind !== 'end'); $('ways').hidden = !on;
-    $('ways').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!learn?.item && learn.item.name === Cases.STAGE.middle.list[b.dataset.turns === 'right' ? 0 : 1].name));
+    const id = S.view === 'learn' ? caseStage() : tick().kind === 'end' ? '' : sol.stages[tick().si].id, l = Cases.STAGE[id]?.jumps; $('ways').hidden = !l;
+    if (!l) return;
+    if (waysFor !== id) { waysFor = id; $('ways').innerHTML = l.map(([name, i]) => `<button data-jump="${i}">${name}</button>`).join(''); }
+    $('ways').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!learn?.item && learn.item.i === +b.dataset.jump));
   }
-  function goWay(way) {
+  function goWay(i) {
     if (S.view === 'play') {
-      const ret = { pos: S.pos, own: !learn };
+      const ret = { pos: S.pos, own: !learn }, id = sol.stages[tick().si].id;
       if (!learn) learn = { keep: { cube: S.cube, start: S.start, scramble: S.scramble, route: S.route, pos: S.pos, view: 'play' } };
-      Object.assign(learn, { route: S.route, si: ROUTES[S.route].stages.indexOf('middle'), example: false, ret }); S.view = 'learn'; document.body.dataset.view = 'learn';
+      Object.assign(learn, { route: S.route, si: ROUTES[S.route].stages.indexOf(id), example: false, ret }); S.view = 'learn'; document.body.dataset.view = 'learn';
     }
-    openCase(way === 'right' ? 0 : 1, 1);
+    openCase(i, Cases.list(caseStage())[i].first ? 0 : 1); // if the pattern has to be lined up first, start by saying how
   }
   function wayBack() {
     const { pos, own } = learn.ret; pause(); document.body.classList.remove('doing');
@@ -420,9 +423,9 @@
   }
   function openCase(i, pos = 0) {
     pause(); const id = ROUTES[learn.route].stages[learn.si], c = Cases.list(id)[i]; dropThumbs();
-    learn.item = { ...c, ...asStep(c) }; ticks = []; let st = Cases.start(id, c, SIDES.map(cent));
+    learn.item = { ...c, ...asStep(c), i }; ticks = []; let st = Cases.start(id, c, SIDES.map(cent));
     const goal = C.applyAll(st, [...C.parse(c.alg), ...C.parse(c.rest || '')]), glow = (c.only || []).map(n => ({ piece: C.at(goal, n) })); // the pieces this picture is about
-    ticks.push({ kind: 'say', si: 0, step: learn.item, st, glow, say: c.under ? 'Hold your cube like this. The piece to look for is lit up, underneath.' : glow.length ? 'Hold your cube like this. The piece to look for is lit up.' : 'Hold your cube like this.' });
+    ticks.push({ kind: 'say', si: 0, step: learn.item, st, glow, say: c.first ? c.first : c.under ? 'Hold your cube like this. The piece to look for is lit up, underneath.' : glow.length ? 'Hold your cube like this. The piece to look for is lit up.' : 'Hold your cube like this.' });
     learn.item.moves.forEach((m, mi) => { ticks.push({ kind: 'move', si: 0, mi, step: learn.item, m: m.m, st, glow, say: TURN[m.m] }); st = C.apply(st, m.m); });
     ticks.push({ kind: 'end', si: 0, st, glow }); S.pos = pos; lastStep = null; document.body.classList.add('doing'); show(); $('body').scrollTop = 0;
   }
@@ -430,10 +433,10 @@
     const t = tick(), c = learn.item, K = Cases.STAGE[ROUTES[learn.route].stages[learn.si]], end = t.kind === 'end';
     drawLearnRail(); drawTransport(t); $('scrub').setAttribute('aria-valuetext', `Step ${S.pos + 1} of ${ticks.length}`); $('next').textContent = end ? 'Done' : t.kind === 'say' ? 'Next' : 'Show the turn';
     if (end) tellTick(t, rich(c.after || 'That’s the whole set of turns')); else sayTick(t);
-    if (c.way) {
-      $('body').innerHTML = `<div class="head"><h2>Go ${c.way}</h2>${voiceButton()}</div>
-        <div class="turns">${c.moves.map((m, i) => `<button data-go="${i + 1}" class="${i + 1 < S.pos ? 'was' : i + 1 === S.pos ? 'is' : ''}" aria-label="${i + 1}, ${glyph(m.m)}. ${TURN[m.m]}"${i + 1 === S.pos ? ' aria-current="step"' : ''}><b>${glyph(m.m)}</b><span>${SHORT[m.m]}</span></button>`).join('')}</div>
-        <p>Before you start, hold the cube so the edge is at the top, facing you, and its side sticker matches the centre below it. Its top sticker should match the centre on your ${c.way}. Your colours may be different from the picture.</p>
+    if (K.jumps?.some(j => j[1] === c.i)) {
+      $('body').innerHTML = `<div class="head"><h2>${K.jumps.find(j => j[1] === c.i)[0].replace(/^L$/, 'L shape')}</h2>${voiceButton()}</div>
+        <div class="turns" style="--n:${c.moves.length / 2}">${c.moves.map((m, i) => `<button data-go="${i + 1}" class="${i + 1 < S.pos ? 'was' : i + 1 === S.pos ? 'is' : ''}" aria-label="${i + 1}, ${glyph(m.m)}. ${TURN[m.m]}"${i + 1 === S.pos ? ' aria-current="step"' : ''}><b>${glyph(m.m)}</b><span>${SHORT[m.m]}</span></button>`).join('')}</div>
+        <p>${rich(c.hold)}</p>
         <div class="row">${learn.ret ? '<button data-act="wayback" class="go">Back to where I was</button>' : `<button data-learn="${learn.si}" class="${end ? 'go' : ''}">Look for the next one</button>${onward(false)}`}</div>`;
       const on = q('.turns .is'), b = $('body'); if (on) { const low = on.offsetTop + on.offsetHeight - b.offsetTop, top = on.offsetTop - b.offsetTop; if (low > b.scrollTop + b.clientHeight - 8) b.scrollTop = low - b.clientHeight + 8; else if (top < b.scrollTop) b.scrollTop = top - 8; }
       return;
@@ -495,7 +498,7 @@
     else if (d.learn !== undefined) openLearn(d.route || learn.route, +d.learn);
     else if (d.case !== undefined) openCase(+d.case);
     else if (d.snag) { startExample(d.snag); $('body').scrollTop = 0; }
-    else if (d.turns) goWay(d.turns);
+    else if (d.jump) goWay(+d.jump);
     else if (d.way) { startExample('', d.way); $('body').scrollTop = 0; }
     else if (d.stage !== undefined) jump(ticks.findIndex(t => t.si === +d.stage));
     else if (d.cell !== undefined) { S.cell = +d.cell; drawEdit(); }

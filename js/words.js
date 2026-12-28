@@ -34,7 +34,7 @@
     ycross: {
       name: 'Top cross', title: 'Make the {Y} cross', goal: 'Get all four top edges showing {Y}. The corners don’t matter yet.',
       look: 'Look only at the edges next to the {Y} centre. You’ll see a dot, an L, a line, or a finished cross.',
-      snags: [['Only the centre is {Y}', 'That’s the dot. It takes the turns three times.', /^Dot/], ['You see one or three {Y} edges', 'That can’t happen by turning. An edge has been put in flipped, so enter the cube’s colours again.']],
+      snags: [['Only the centre is {Y}', 'That’s the dot. It takes the turns three times.', /^Dot/], ['You see one or three {Y} edges', 'First check that the bottom two layers are completely finished. If they are, an edge was put in flipped at some point, and turning can’t fix that. Enter your cube’s colours and I’ll check it.']],
     },
     yedges: {
       name: 'Top edges', title: 'Match the top edges', goal: 'Line up the side of the {Y} cross with the centres.',
@@ -59,7 +59,7 @@
     eo: {
       name: 'Top cross', title: 'Make the {Y} cross', goal: 'Get all four top edges showing {Y}.',
       look: 'Same as the beginner step, but the L shape has its own quicker version.',
-      snags: [['Only the centre is {Y}', 'Do the line turns from anywhere, then the L turns.', /^Dot/], ['You see one or three {Y} edges', 'That can’t happen by turning. Enter the cube’s colours again.']],
+      snags: [['Only the centre is {Y}', 'Do the line turns from anywhere, then the L turns.', /^Dot/], ['You see one or three {Y} edges', 'First check that the bottom two layers are completely finished. If they are, an edge was put in flipped at some point, and turning can’t fix that. Enter your cube’s colours and I’ll check it.']],
     },
     co: {
       name: 'Top face', title: 'Finish the {Y} face', goal: 'Turn all the corners {Y} side up at once.',
