@@ -88,9 +88,9 @@
     y: 'Turn the whole cube so {F} faces you.', "y'": 'Turn the whole cube so {F} faces you.', y2: 'Turn the whole cube right round so {F} faces you.',
   };
   const ROUTES = {
-    daisy: { name: 'Daisy', text: 'The one you may already know. Make a daisy, then a cross, then work up a layer at a time. Only a few sets of turns to remember.' },
-    direct: { name: 'Straight to the cross', text: 'The same method without the daisy. Fewer turns, but you need to picture where each {W} edge will land.' },
-    pairs: { name: 'Pairs', text: 'The next step up, and the start of how fast solvers do it. Corners and edges go in together, and there are more patterns to learn.' },
+    daisy: { name: 'Daisy', short: 'The beginner way. Least to remember.', stages: ['daisy', 'cross', 'corners', 'middle', 'ycross', 'yedges', 'yplace', 'ytwist'], text: 'The one you may already know. Make a daisy, then a cross, then work up a layer at a time. Only a few sets of turns to remember.' },
+    direct: { name: 'Straight to the cross', short: 'The beginner way without the daisy.', stages: ['direct', 'corners', 'middle', 'ycross', 'yedges', 'yplace', 'ytwist'], text: 'The same method without the daisy. Fewer turns, but you need to picture where each {W} edge will land.' },
+    pairs: { name: 'Pairs', short: 'Faster, with more patterns to learn.', stages: ['direct', 'pairs', 'eo', 'co', 'cp', 'ep'], text: 'The next step up, and the start of how fast solvers do it. Corners and edges go in together, and there are more patterns to learn.' },
   };
   root.Words = { COLOURS, STAGES, TURN, ROUTES };
 })(window);

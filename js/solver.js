@@ -427,5 +427,16 @@
     const moves = S.stages.flatMap(s => s.steps.flatMap(x => x.moves.map(m => m.m)));
     return { route, stages: S.stages, final: S.st, turns: count(moves), moves, solved: C.isSolved(S.st) };
   }
-  root.Solver = { solve, ROUTES };
+  // every arrangement of one corner and its edge around the front-right slot, with the shortest way home for each.
+  // The top is assumed to be turned so the corner (or, if that's in the slot, the edge) sits above the slot: 41 in all.
+  function pairCases() {
+    if (!PAIR_TABLE) PAIR_TABLE = pairTable();
+    const out = [], add = (group, cs, w, es, f) => { const hit = PAIR_TABLE[[slot[cs][w], slot[es][f]].join()]; if (hit && hit.seq.length) out.push({ group, corner: cs, white: cs[w], edge: es, up: f ? 'right' : 'front', seq: hit.seq }); };
+    for (const [g, w] of [['right', 2], ['front', 1], ['up', 0]]) for (const e of EDGES_U) for (const f of [0, 1]) add(g, 'UFR', w, e, f);
+    for (const w of [0, 1, 2]) for (const f of [0, 1]) add('corner', 'DFR', w, 'UF', f);
+    for (const w of [0, 1, 2]) for (const f of [0, 1]) add('edge', 'UFR', w, 'FR', f);
+    for (const w of [0, 1, 2]) for (const f of [0, 1]) add('both', 'DFR', w, 'FR', f);
+    return out;
+  }
+  root.Solver = { solve, ROUTES, pairCases, OLL, EPLL };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

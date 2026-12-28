@@ -54,7 +54,7 @@ h3{font-size:17px;font-weight:700}
 .kick{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:15px;color:var(--soft)}
 .tag{background:var(--ink);color:var(--bg);border-radius:8px;padding:2px 9px;font-weight:650;font-size:14px}
 .seq{display:flex;flex-wrap:wrap;gap:8px 6px;align-items:center}
-.seq span{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--fill)}
+.seq span{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:14px;background:var(--fill)}
 .seq span.set{background:none;box-shadow:inset 0 0 0 2px var(--line)}
 .seq button{min-width:44px;padding:0 8px;background:none;border-radius:11px;font-weight:700;font-size:19px}
 .seq .was{opacity:.38}.seq .is{background:var(--ink);color:var(--bg)}
@@ -69,6 +69,12 @@ summary::after{content:"";margin-left:auto;width:9px;height:9px;border:solid cur
 dl{margin:0 0 8px;display:grid;gap:10px}dt{font-weight:650}dd{margin:0;color:var(--soft)}
 .row{display:flex;flex-wrap:wrap;gap:10px}.row button{flex:1 1 auto;min-height:52px}
 .stack{display:grid;gap:10px}.stack>button{min-height:56px;font-size:18px}
+
+.cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:10px}
+.case{display:grid;grid-template-rows:auto 1fr;gap:6px;padding:8px 10px 12px;text-align:center;line-height:1.25;font-size:15px;align-items:center}
+.case canvas{width:100%;height:104px;color:var(--ink)}
+details>.cases{padding-bottom:12px}
+.way{display:grid;gap:1px;text-align:left;padding:9px 16px;line-height:1.25}.way strong{font-size:18px}.way small{font-size:14px;font-weight:500;color:var(--soft)}
 
 /* painting the cube in */
 .paint{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;max-width:440px;align-items:stretch}
@@ -113,13 +119,15 @@ dialog::backdrop{background:#0d0915a0}
 .moves{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}.moves b{font-size:19px}
 
 [data-view=home] #top>*,[data-view=home] #now,[data-view=home] #transport,[data-view=edit] #transport,[data-view=route] #transport,[data-view=edit] #rail,[data-view=route] #rail,[data-view=edit] #menu,[data-view=route] #menu,body:not([data-view=play]) #orbit{display:none}
-[data-view=home] .app{grid-template-rows:minmax(0,1fr) auto}
+body[data-view=learn]:not(.doing) #transport{display:none}
+[data-view=home] .app{grid-template-rows:minmax(150px,1fr) minmax(0,auto)}
+[data-view=learn]:not(.doing) .app{grid-template-rows:minmax(0,34fr) minmax(0,66fr)}
 [data-view=edit] .app{grid-template-rows:minmax(0,30fr) minmax(0,70fr)}
 [data-view=route] .app{grid-template-rows:minmax(0,32fr) minmax(0,68fr)}
 [data-view=edit] #now,[data-view=route] #now{min-height:0;padding-bottom:6px}#now span{text-align:center}
 @media(max-height:640px) and (max-width:819px){h2{font-size:22px}#body{padding-top:14px;gap:9px}#now{min-height:44px;padding-bottom:6px}}
 @media(orientation:landscape) and (min-width:640px){
-  .app,[data-view=home] .app,[data-view=edit] .app,[data-view=route] .app{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(340px,min(44%,480px))}
+  .app,[data-view=home] .app,[data-view=learn]:not(.doing) .app,[data-view=edit] .app,[data-view=route] .app{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(340px,min(44%,480px))}
   .panel{border-radius:0;padding-top:var(--safe-t)}
   #body{padding:26px 26px 24px;gap:16px}
   #transport{padding-inline:22px}

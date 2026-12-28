@@ -7,11 +7,13 @@
   const blank = (cent = [0, 1, 2, 3, 4, 5]) => C.STICKERS.map(s => (s.i === 4 ? cent[s.f] : null));
   const S = Object.assign({
     view: 'home', cube: blank(), face: 0, cell: 0, unlocked: false, scramble: null,
-    route: 'daisy', oneTrick: false, start: null, pos: 0,
+    route: 'daisy', oneTrick: false, start: null, pos: 0, learnAt: null,
     speed: 'normal', stops: 'stage', spot: true, letters: false,
   }, valid(store.get()));
   function valid(v) { return v && Array.isArray(v.cube) && v.cube.length === 54 ? v : {}; }
-  const save = () => store.set(S);
+  // The follow-along guide and its example solves borrow the player, so while one is open the person's own solve is kept aside in learn.keep.
+  let learn = null, resumeView = S.view;
+  const save = () => store.set({ ...S, view: S.view === 'home' ? resumeView : S.view, ...(learn ? learn.keep : {}) });
   let sol = null, ticks = [], problems = null, playing = false, runId = 0, back = false;
 
   // ---------- words ----------
@@ -48,20 +50,22 @@
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
   let lastStep = null;
+  const beneath = () => learn && !learn.example && learn.item?.under && S.pos === 0;
   function show() {
     const t = tick(); view.stop(); view.state = t.st;
     view.focus = S.spot && t.kind === 'move' ? t.step.focus : null;
     view.arrow = t.kind === 'move' ? t.m : null; view.marks = []; view.letters = S.letters; view.label = 'Front';
     const id = t.kind === 'move' ? t.step : t;
-    if (id !== lastStep) { lastStep = id; resetLook(t); $('body').scrollTop = 0; }
-    view.draw(); drawPanel(); save();
+    if (id !== lastStep) { lastStep = id; resetLook(t); $('body').scrollTop = 0; } else if (beneath()) resetLook(t);
+    view.draw(); if (learn && !learn.example) drawCase(); else drawPanel(); save();
   }
-  function resetLook(t = tick()) { back = false; view.moved = false; $('behind').textContent = 'See the back'; view.look(t.kind === 'move' ? frontYaw(t.step) : CubeView.REST.yaw); }
+  function resetLook(t = tick()) { back = false; view.moved = false; $('behind').textContent = 'See the back'; view.look(t.kind === 'move' ? frontYaw(t.step) : learn?.item ? frontYaw(learn.item) : CubeView.REST.yaw, beneath() ? -0.5 : CubeView.REST.pitch); }
 
   async function forward() {
     const t = tick(); if (t.kind === 'end') return false;
     if (view.turn) { S.pos++; show(); return true; } // tapped again mid-turn: finish it at once
     if (t.kind === 'move') {
+      if (beneath()) view.look(frontYaw(t.step));
       const ms = SPEED[S.speed][0] * (t.m[1] === '2' ? 1.5 : 1) * (CubeView.calm.matches ? 0.5 : 1);
       if (!(await view.play(t.m, ms))) return false;
     }
@@ -98,27 +102,22 @@
   }
   let lock = null;
   async function awake() { try { if (!lock || lock.released) lock = await navigator.wakeLock.request('screen'); } catch { /* not supported here */ } }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else if (S.view === 'play') awake(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else if (S.view === 'play' || S.view === 'learn') awake(); });
 
   // ---------- player panel ----------
-  function goalState(id) {
-    const cube = C.solvedState([0, 1, 2, 3, 4, 5].map(cent)), g = blank([0, 1, 2, 3, 4, 5].map(cent));
-    const put = names => names.forEach(n => C.slot[n].forEach(i => { g[i] = cube[i]; }));
-    const topOnly = names => names.forEach(n => { g[C.slot[n][0]] = cube[4]; });
-    const DE = ['DF', 'DR', 'DB', 'DL'], DC = ['DFR', 'DFL', 'DBL', 'DBR'], ME = ['FR', 'FL', 'BR', 'BL'], UE = ['UF', 'UR', 'UB', 'UL'], UC = ['UFR', 'UFL', 'UBL', 'UBR'];
-    if (id === 'daisy') { UE.forEach(n => { g[C.slot[n][0]] = cent(3); }); return g; }
-    put(DE); if (id === 'cross' || id === 'direct') return g;
-    put(DC); if (id === 'corners') return g;
-    put(ME); if (id === 'middle' || id === 'pairs') return g;
-    if (id === 'ycross' || id === 'eo') { topOnly(UE); return g; }
-    if (id === 'co') { topOnly([...UE, ...UC]); return g; }
-    if (id === 'cp') { topOnly(UE); put(UC); return g; }
-    put(UE); if (id === 'yedges') return g;
-    put(UC); if (id === 'yplace') { const [u, f, r] = C.slot.UFR;[g[u], g[f], g[r]] = [g[f], g[r], g[u]]; }
-    return g;
-  }
+  const goalState = id => Cases.goal(id, [0, 1, 2, 3, 4, 5].map(cent));
   const snags = (id, open) => `<details${open ? ' open' : ''}><summary>If something looks odd</summary><dl>${STAGES[id].snags.map(([a, b]) => `<div><dt>${rich(a)}</dt><dd>${rich(b)}</dd></div>`).join('')}</dl></details>`;
   let goalView = null;
+  function chips(x, base, at) {
+    const btn = i => `<button data-go="${base + i}" class="${i < at ? 'was' : i === at ? 'is' : ''}" aria-label="${x.moves[i].m[0] === 'y' ? 'Turn the whole cube' : x.moves[i].m}"${i === at ? ' aria-current="step"' : ''}>${moveLabel(x.moves[i].m)}</button>`;
+    const groups = []; x.moves.forEach((m, i) => { const last = groups[groups.length - 1], size = x.reps ? 4 : 99; if (last && last.kind === m.kind && last.ids.length < size) last.ids.push(i); else groups.push({ kind: m.kind, ids: [i] }); });
+    return `<div class="seq">${groups.map(q => `<span class="${q.kind === 'setup' ? 'set' : ''}">${q.ids.map(btn).join('')}</span>`).join('')}</div>`;
+  }
+  const nowMove = (m, F) => `${m[0] === 'y' ? SPIN : `<b>${glyph(m)}</b>`}<span>${rich(TURN[m], { F })}</span>`;
+  function drawTransport(t) {
+    $('scrub').max = ticks.length - 1; $('scrub').value = S.pos; $('scrub').style.setProperty('--p', S.pos / (ticks.length - 1) * 100 + '%');
+    $('prev').disabled = $('pstep').disabled = !S.pos; $('nstep').disabled = $('next').disabled = t.kind === 'end';
+  }
   function drawPanel() {
     const t = tick(), g = sol.stages[t.si], W = STAGES[g.id], n = sol.stages.length;
     // stage rail
@@ -127,19 +126,15 @@
       const w = Math.max(0, Math.min(1, (S.pos - from) / len)) * 100;
       return `<button data-stage="${i}" class="${i === t.si ? 'on' : ''}" aria-label="Go to stage ${i + 1}, ${STAGES[s.id].name}"${i === t.si ? ' aria-current="step"' : ''}><i style="--w:${w}%"></i></button>`;
     }).join('');
-    $('scrub').max = ticks.length - 1; $('scrub').value = S.pos; $('scrub').style.setProperty('--p', S.pos / (ticks.length - 1) * 100 + '%');
-    $('scrub').setAttribute('aria-valuetext', `Stage ${t.si + 1}, ${W.name}`);
-    $('prev').disabled = $('pstep').disabled = !S.pos; $('nstep').disabled = $('next').disabled = t.kind === 'end';
+    drawTransport(t); $('scrub').setAttribute('aria-valuetext', `Stage ${t.si + 1}, ${W.name}`);
     $('next').textContent = t.kind === 'move' ? 'Next turn' : t.kind === 'end' ? 'Solved' : t.empty ? 'Skip ahead' : 'Start stage';
 
     if (t.kind === 'move') {
       const x = t.step, F = C.apply(t.st, t.m)[22];
-      $('now').innerHTML = `${t.m[0] === 'y' ? SPIN : `<b>${glyph(t.m)}</b>`}<span>${rich(TURN[t.m], { F })}</span>`;
-      const base = S.pos - t.mi, btn = i => `<button data-go="${base + i}" class="${i < t.mi ? 'was' : i === t.mi ? 'is' : ''}" aria-label="${x.moves[i].m[0] === 'y' ? 'Turn the whole cube' : x.moves[i].m}"${i === t.mi ? ' aria-current="step"' : ''}>${moveLabel(x.moves[i].m)}</button>`;
-      const groups = []; x.moves.forEach((m, i) => { const last = groups[groups.length - 1], size = x.reps ? 4 : 99; if (last && last.kind === m.kind && last.ids.length < size) last.ids.push(i); else groups.push({ kind: m.kind, ids: [i] }); });
+      $('now').innerHTML = nowMove(t.m, F);
       $('body').innerHTML = `<p class="kick"><span>Stage ${t.si + 1} of ${n}: ${rich(W.name)}</span>${x.pieces ? `<span>${cap(x.pieces)}</span>` : ''}${x.special ? '<span class="tag">Special case</span>' : ''}</p>
         <h2>${rich(x.title)}</h2>
-        <div class="seq">${groups.map(q => `<span class="${q.kind === 'setup' ? 'set' : ''}">${q.ids.map(btn).join('')}</span>`).join('')}</div>
+        ${chips(x, S.pos - t.mi, t.mi)}
         <p>${rich(x.text)}</p>${x.note ? `<p class="note">${rich(x.note)}</p>` : ''}
         ${snags(g.id)}<div class="row"><button data-act="lost">My cube looks different</button></div>`;
     } else if (t.kind === 'intro') {
@@ -176,10 +171,10 @@
   const seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button data-set="${k}" data-v="${v}" aria-pressed="${S[k] === v}">${l}</button>`).join('')}</div>`;
   const toggle = (k, l) => `<label class="check"><input type="checkbox" id="t-${k}" data-toggle="${k}"${S[k] ? ' checked' : ''}><span>${l}</span></label>`;
   function optionsSheet() {
-    openSheet(`${head('Options')}<div class="stack"><button data-act="steps">See every step</button><button data-act="lost">My cube looks different</button><button data-act="routes">Change route</button></div>
+    const following = learn && !learn.example;
+    openSheet(`${head('Options')}${following ? '' : `<div class="stack"><button data-act="steps">See every step</button><button data-act="lost">My cube looks different</button><button data-act="routes">Change route</button></div>`}
       <h3>Turning speed</h3>${seg('speed', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])}
-      <h3>When playing, stop at</h3>${seg('stops', [['step', 'Each step'], ['stage', 'Each stage'], ['never', 'The end']])}
-      ${toggle('spot', 'Dim the pieces that don’t matter yet')}${toggle('letters', 'Show colour letters on stickers')}
+      ${following ? '' : `<h3>When playing, stop at</h3>${seg('stops', [['step', 'Each step'], ['stage', 'Each stage'], ['never', 'The end']])}${toggle('spot', 'Dim the pieces that don’t matter yet')}`}${toggle('letters', 'Show colour letters on stickers')}
       <h3>What the letters mean</h3><div class="moves">${['R', "R'", 'L', "L'", 'U', "U'", 'F', "F'", 'D', "D'", 'M', 'R2'].map(m => `<b>${glyph(m)}</b><span>${TURN[m]}</span>`).join('')}<b>${SPIN.replace('<svg', '<svg width="20" height="20"')}</b><span>Turn the whole cube in your hands. No layers move.</span></div>`);
   }
   function lostSheet() {
@@ -203,7 +198,7 @@
     return `Hold ${c(0)} on top and turn the cube so the ${c(f)} centre faces you.`;
   }
   function edit(face = S.face) {
-    pause(); S.start = null; S.view = 'edit'; S.face = face; document.body.dataset.view = 'edit'; drawEdit(); lookAt(); save();
+    pause(); learn = null; S.start = null; S.view = 'edit'; S.face = face; document.body.dataset.view = 'edit'; drawEdit(); lookAt(); save();
   }
   function lookAt(ms) { const [y, p] = LOOK[FACE_ORDER[S.face]]; view.look(y + (p === 0.3 ? -0.35 : -0.2), p, ms); }
   function drawEdit() {
@@ -248,7 +243,7 @@
   // ---------- choosing a route ----------
   let options = {};
   function routes(state) {
-    pause(); S.start = state.slice(); S.pos = 0; S.view = 'route'; document.body.dataset.view = 'route'; drawRoutes(); save();
+    pause(); learn = null; S.start = state.slice(); S.pos = 0; S.view = 'route'; document.body.dataset.view = 'route'; drawRoutes(); save();
   }
   function drawRoutes() {
     Object.assign(view, { state: S.start, focus: null, arrow: null, marks: [], label: 'Front', letters: S.letters }); view.stop(); view.look(CubeView.REST.yaw);
@@ -262,17 +257,75 @@
   }
   function startPlay(keep) {
     if (!keep) S.pos = 0;
-    S.view = 'play'; document.body.dataset.view = 'play'; $('back').textContent = 'My cube'; lastStep = null; build(); show(); awake();
+    S.view = 'play'; document.body.dataset.view = 'play'; $('back').textContent = learn ? 'Back' : 'My cube'; lastStep = null; build(); show(); awake();
   }
   function practise() { const r = C.randomState([0, 1, 2, 3, 4, 5]); S.cube = r.state; S.scramble = r.scramble; problems = null; routes(r.state); }
 
+  // ---------- following along without entering a cube ----------
+  let thumbs = [];
+  const dropThumbs = () => { thumbs.forEach(v => v.ro.disconnect()); thumbs = []; };
+  function openLearn(route, si = 0) {
+    pause();
+    if (!learn) learn = { keep: { cube: S.cube, start: S.start, scramble: S.scramble, route: S.route, pos: S.pos, view: resumeView } };
+    else if (learn.example) { const { view: _, ...mine } = learn.keep; Object.assign(S, mine); }
+    Object.assign(learn, { route, si, item: null, example: false });
+    S.learnAt = { route, si }; S.view = 'learn'; document.body.dataset.view = 'learn'; ticks = []; lastStep = null;
+    drawStage(); $('body').scrollTop = 0; save(); awake();
+  }
+  function drawLearnRail() {
+    const ids = ROUTES[learn.route].stages;
+    $('back').textContent = learn.item ? 'Back' : 'Start';
+    $('rail').innerHTML = ids.map((id, i) => `<button data-learn="${i}" class="${i === learn.si ? 'on' : ''}" aria-label="Go to stage ${i + 1}, ${STAGES[id].name}"${i === learn.si ? ' aria-current="step"' : ''}><i style="--w:${i < learn.si ? 100 : 0}%"></i></button>`).join('');
+  }
+  const kick = () => `<p class="kick"><span>${ROUTES[learn.route].name}: stage ${learn.si + 1} of ${ROUTES[learn.route].stages.length}</span></p>`;
+  const onward = go => (learn.si < ROUTES[learn.route].stages.length - 1 ? `<button data-learn="${learn.si + 1}" class="${go ? 'go' : ''}">Stage done, next one</button>` : `<button data-act="home" class="${go ? 'go' : ''}">Solved it</button>`);
+  function drawStage() {
+    const id = ROUTES[learn.route].stages[learn.si], W = STAGES[id], K = Cases.STAGE[id]; dropThumbs();
+    document.body.classList.remove('doing'); drawLearnRail();
+    Object.assign(view, { state: goalState(id), focus: null, arrow: null, marks: [], label: 'Front', letters: S.letters }); view.stop();
+    view.look(CubeView.REST.yaw, ['cross', 'direct', 'corners'].includes(id) ? -0.5 : CubeView.REST.pitch); view.draw();
+    $('now').innerHTML = '<span>Your cube should look like this when the stage is done</span>';
+    const card = (c, i) => `<button class="case" data-case="${i}"><canvas data-thumb="${i}" aria-hidden="true"></canvas><span>${rich(c.name)}</span></button>`;
+    const list = Cases.list(id), groups = [...new Set(list.map(c => c.group))];
+    $('body').innerHTML = `${kick()}<h2>${rich(W.title)}</h2><p>${rich(W.goal)} ${rich(W.look)}</p>
+      <h3>Which of these do you see?</h3><p>${rich(K.hint)}${['cross', 'direct', 'corners', 'middle', 'pairs'].includes(id) ? ' The side colours in the pictures are only examples.' : ''}</p>
+      ${groups.map(g => { const cards = `<div class="cases">${list.map((c, i) => (c.group === g ? card(c, i) : '')).join('')}</div>`; return g ? `<details><summary><span>${rich(g)}</span></summary>${cards}</details>` : cards; }).join('')}
+      <p class="note">${rich(K.until)}</p>${snags(id)}
+      <div class="stack">${onward(true)}<button data-act="example">Watch an example solve</button><button data-act="new">I’m stuck, let me enter my cube</button></div>`;
+    document.querySelectorAll('[data-thumb]').forEach(cv => { const c = list[cv.dataset.thumb]; thumbs.push(new CubeView(cv, COLOURS, { state: Cases.start(id, c, [0, 1, 2, 3, 4, 5].map(cent)), yaw: frontYaw(asStep(c)), pitch: c.under ? -0.5 : CubeView.REST.pitch, shadow: false, letters: S.letters, scale: 1.1 })); });
+  }
+  const asStep = c => ({ moves: C.parse(c.alg).map(m => ({ m, kind: 'alg' })), reps: c.reps });
+  function openCase(i) {
+    pause(); const id = ROUTES[learn.route].stages[learn.si], c = Cases.list(id)[i]; dropThumbs();
+    learn.item = { ...c, ...asStep(c) }; ticks = []; let st = Cases.start(id, c, [0, 1, 2, 3, 4, 5].map(cent));
+    learn.item.moves.forEach((m, mi) => { ticks.push({ kind: 'move', si: 0, mi, step: learn.item, m: m.m, st }); st = C.apply(st, m.m); });
+    ticks.push({ kind: 'end', si: 0, st }); S.pos = 0; lastStep = null; document.body.classList.add('doing'); show(); $('body').scrollTop = 0;
+  }
+  function drawCase() {
+    const t = tick(), c = learn.item, K = Cases.STAGE[ROUTES[learn.route].stages[learn.si]], end = t.kind === 'end';
+    drawLearnRail(); drawTransport(t); $('scrub').setAttribute('aria-valuetext', `Turn ${S.pos} of ${ticks.length - 1}`); $('next').textContent = end ? 'Done' : 'Next turn';
+    $('now').innerHTML = end ? `<span>${rich(c.after || 'That’s the whole set of turns')}</span>` : nowMove(t.m, C.apply(t.st, t.m)[22]);
+    $('body').innerHTML = `${kick()}<h2>${rich(c.name)}</h2>${chips(c, 0, S.pos)}<p>${rich(c.when)}</p><p class="note">${rich(K.until)}</p>
+      <div class="row"><button data-learn="${learn.si}" class="${end ? 'go' : ''}">Look for the next one</button>${onward(false)}</div>`;
+  }
+  function startExample() {
+    const r = C.randomState([0, 1, 2, 3, 4, 5].map(cent)); learn.example = true; learn.item = null; document.body.classList.remove('doing'); dropThumbs();
+    Object.assign(S, { cube: r.state, start: r.state, scramble: r.scramble, route: learn.route }); startPlay();
+  }
+
   // ---------- home ----------
   let demo = 0;
-  function homeView(saved) {
-    pause(); S.view = 'home'; document.body.dataset.view = 'home'; const me = ++demo;
-    const canResume = saved && saved.start && saved.view === 'play', part = saved && saved.cube.filter(x => x != null).length;
-    $('body').innerHTML = `<h1>Cube Coach</h1><p>Show me your scrambled cube and I’ll walk you through solving it, one turn at a time.</p>
-      <div class="stack">${canResume ? '<button data-act="resume" class="go">Carry on where I left off</button>' : ''}<button data-act="${part > 6 && !canResume ? 'continue' : 'new'}" class="${canResume ? '' : 'go'}">${part > 6 && !canResume ? 'Finish entering my cube' : 'Enter my cube'}</button><button data-act="practise">Practise on a scramble</button></div>`;
+  function homeView() {
+    pause(); dropThumbs(); document.body.classList.remove('doing');
+    if (learn) { Object.assign(S, learn.keep); learn = null; }
+    if (S.view !== 'home') resumeView = S.view;
+    S.view = 'home'; document.body.dataset.view = 'home'; save(); const me = ++demo;
+    const canResume = S.start && resumeView === 'play', part = S.cube.filter(x => x != null).length > 6 && !canResume, at = S.learnAt;
+    const route = ([k, r]) => { const si = at && at.route === k && r.stages[at.si] ? at.si : 0; return `<button data-learn="${si}" data-route="${k}" class="way"><strong>${r.name}</strong><small>${si ? `Carry on at stage ${si + 1} of ${r.stages.length}` : r.short}</small></button>`; };
+    $('body').innerHTML = `<h1>Cube Coach</h1><p>Pick a way to solve it and follow along with your own cube.</p>
+      <div class="stack ways">${Object.entries(ROUTES).map(route).join('')}</div>
+      <p>Stuck? Show me your cube’s colours and I’ll solve it from there.</p>
+      <div class="row">${canResume ? '<button data-act="resume" class="go">Carry on solving my cube</button>' : ''}<button data-act="${part ? 'continue' : 'new'}" class="${part ? 'go' : ''}">${part ? 'Finish entering my cube' : 'Enter my cube'}</button><button data-act="practise">Practise on a scramble</button></div>`;
     Object.assign(view, { state: C.solvedState(), focus: null, arrow: null, marks: [], label: '', letters: false }); view.look(CubeView.REST.yaw, CubeView.REST.pitch, 0); view.draw();
     if (CubeView.calm.matches) { view.state = C.applyAll(C.solvedState(), "R U F' L"); view.draw(); return; }
     (async () => { const seq = "R U R' U' F' L F R2 U".split(' '), all = [...seq, ...C.invertAll(seq)]; for (let i = 0; me === demo && S.view === 'home'; i++) { await wait(260); if (me !== demo || S.view !== 'home') return; if (!(await view.play(all[i % all.length], 620))) return; } })();
@@ -280,12 +333,13 @@
 
   // ---------- events ----------
   const ACT = {
-    close: () => sheet.close(),
+    close: () => sheet.close(), home: () => { S.learnAt = null; homeView(); },
     new: () => { S.cube = blank(S.unlocked ? [0, 1, 2, 3, 4, 5].map(f => (S.start || S.cube)[f * 9 + 4]) : undefined); S.cell = 0; problems = null; S.scramble = null; edit(0); },
     continue: () => edit(S.face), practise, start: () => startPlay(), resume: () => startPlay(true), restart: () => jump(0),
     check: checkCube, nextface: () => setFace(S.face + 1),
     blankface: () => { const f = FACE_ORDER[S.face]; for (let i = 0; i < 9; i++) if (i !== 4) S.cube[f * 9 + i] = null; problems = null; setFace(S.face); },
     fixed: () => { S.cube = problems.fixable.state.slice(); problems = null; S.scramble = null; routes(S.cube); },
+    example: startExample,
     steps: stepsSheet, lost: lostSheet, routes: () => routes(S.start),
     rescan: () => {
       // offer the expected position, held the way the entry screen asks for it
@@ -299,6 +353,8 @@
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.act) { if (d.act !== 'close' && sheet.open && !['steps', 'lost'].includes(d.act)) sheet.close(); ACT[d.act](); }
     else if (d.go !== undefined) { if (sheet.open) sheet.close(); jump(+d.go); }
+    else if (d.learn !== undefined) openLearn(d.route || learn.route, +d.learn);
+    else if (d.case !== undefined) openCase(+d.case);
     else if (d.stage !== undefined) jump(ticks.findIndex(t => t.si === +d.stage));
     else if (d.cell !== undefined) { S.cell = +d.cell; drawEdit(); }
     else if (d.face !== undefined) setFace(+d.face);
@@ -309,20 +365,23 @@
   });
   document.addEventListener('change', e => {
     const k = e.target.dataset.toggle; if (!k) return; S[k] = e.target.checked; save();
-    if (S.view === 'edit') { if (k === 'unlocked' && !S.unlocked && S.cell === 4) S.cell = 0; drawEdit(); } else if (S.view === 'route') { const y = $('body').scrollTop; drawRoutes(); $('body').scrollTop = y; } else if (S.view === 'play') show();
+    if (S.view === 'edit') { if (k === 'unlocked' && !S.unlocked && S.cell === 4) S.cell = 0; drawEdit(); } else if (S.view === 'route') { const y = $('body').scrollTop; drawRoutes(); $('body').scrollTop = y; } else if (S.view === 'play' || learn?.item) show(); else if (learn) drawStage();
   });
   $('next').onclick = () => { pause(); forward(); };
   $('prev').onclick = backward; $('nstep').onclick = nextStep; $('pstep').onclick = prevStep; $('play').onclick = play; $('menu').onclick = optionsSheet;
   $('scrub').oninput = e => jump(+e.target.value);
   $('behind').onclick = () => { if (back || view.moved) resetLook(); else { back = true; $('behind').textContent = 'Reset view'; view.look(CubeView.REST.yaw + Math.PI); } };
-  $('back').onclick = () => { if (S.view === 'play') routes(S.start); else if (S.view === 'route') { edit(0); } else homeView(S); };
+  $('back').onclick = () => {
+    if (learn && (learn.example || learn.item)) openLearn(learn.route, learn.si);
+    else if (S.view === 'play') routes(S.start); else if (S.view === 'route') edit(0); else homeView();
+  };
   document.addEventListener('keydown', e => {
-    if (S.view !== 'play' || sheet.open || e.target.matches('input')) return;
+    if (!(S.view === 'play' || learn?.item) || sheet.open || e.target.matches('input')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); $('next').click(); } else if (e.key === 'ArrowLeft') { e.preventDefault(); backward(); } else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); play(); }
   });
 
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => view.draw());
   new MutationObserver(() => view.draw()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  homeView({ ...S, cube: S.cube.slice() });
+  homeView();
   if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
