@@ -270,19 +270,17 @@
 
   function yellowCornersTwist(S) {
     S.stage('ytwist');
-    const { Y } = S, ALG = "R' D' R D", good = st => at(st, 'UFR')[0] === Y;
+    const { Y } = S, ALG = "D' R' D R", good = st => at(st, 'UFR')[0] === Y;
     const wrong = () => CORN_U.filter(n => at(S.st, n)[0] !== Y).length;
     const total = wrong(); let first = true;
-    while (wrong()) {
-      const opts = first ? SPINS : TURNS;
-      const t = min(opts.filter(x => !good(applyAll(S.st, x))), x => (x === '' ? 0 : x[1] === '2' ? 2 : 1));
+    while (wrong()) { // only the top ever turns between corners, so the same side faces you from start to finish
+      const t = min(TURNS.filter(x => !good(applyAll(S.st, x))), x => (x === '' ? 0 : x[1] === '2' ? 2 : 1));
       const st = applyAll(S.st, t), cols = at(st, 'UFR'); let s = st, reps = 0;
       while (!good(s)) { s = applyAll(s, ALG + ' ' + ALG); reps += 2; }
       S.step({
-        title: first ? 'Twist the first corner' : 'Bring the next corner round', focus: [cols], reps, pieces: `corner ${total - wrong() + 1} of ${total}`,
-        text: first ? `Hold a corner that needs twisting at the top-front-right. Repeat R′ D′ R D until its ${c(Y)} sticker faces up. This one takes ${reps} rounds.`
-          : `Turn only the top layer to bring the next unfinished corner to the top-front-right. Keep the whole cube facing the same way. Then repeat R′ D′ R D until ${c(Y)} faces up, ${reps} rounds this time.`,
-        note: first ? 'The lower layers will look scrambled while you do this. That’s expected. They come back when the last corner is done, as long as you always finish the full four turns.' : 'Still looks scrambled? Keep going.',
+        title: first ? 'Twist the first corner' : 'Twist the next corner', focus: [cols], reps, pieces: `corner ${total - wrong() + 1} of ${total}`,
+        text: `Turn only the top layer to bring ${first ? 'a corner that needs twisting' : 'the next unfinished corner'} to the top-front-right. Then do D′ R′ D R ${reps} times.`,
+        note: 'The lower layers look scrambled until the last corner is done.',
       }, [['setup', list(t)], ['alg', Array(reps).fill(ALG).join(' ')]]);
       first = false;
     }
@@ -433,10 +431,10 @@
   // two layers back, then carry on from there with the usual last stages. Null if there's nothing near enough to be worth it.
   let NEAR = null;
   function rescue(state, opts = {}) {
-    const ids = C.STICKERS.map((_, i) => i), top = [...EDGES_U, ...CORN_U].flatMap(n => slot[n]), low = ids.filter(i => i > 8 && !top.includes(i)), ROUND = "R' D' R D";
+    const ids = C.STICKERS.map((_, i) => i), top = [...EDGES_U, ...CORN_U].flatMap(n => slot[n]), low = ids.filter(i => i > 8 && !top.includes(i)), ROUND = "D' R' D R";
     const back = s => low.every(i => s[i] === s[Math.floor(i / 9) * 9 + 4]);
     if (back(state)) return null; // the bottom two layers are fine, so the usual stages start at the right place already
-    NEAR ||= [...[1, 2, 3, 4, 5].map(k => ({ alg: Array(k).fill(ROUND).join(' '), reps: k, title: k === 1 ? 'Four turns' : `The same four turns, ${k} times` })), ...["D' R D", 'R D', 'D', 'R', "R'", "D'"].map(alg => ({ alg, title: 'Undo the slip' })),
+    NEAR ||= [...[1, 2, 3, 4, 5].map(k => ({ alg: Array(k).fill(ROUND).join(' '), reps: k, title: k === 1 ? 'Four turns' : `The same four turns, ${k} times` })), ...["R' D R", 'D R', "D' R D", 'R D', 'D', 'R', "R'", "D'"].map(alg => ({ alg, title: 'Undo the slip' })),
       ...['U', "U'", 'U2'].map(alg => ({ alg, title: 'Turn the top' })), ...['y', "y'", 'y2'].map(alg => ({ alg, title: 'Turn the whole cube' }))].map(t => ({ ...t, from: applyAll(ids, t.alg), n: t.alg[0] === 'y' ? 0 : parse(t.alg).length }));
     const seen = new Set([state.join('')]); let open = [{ s: state, seq: [], n: 0 }], hits = [];
     for (let d = 0; d < 4 && !hits.length; d++) {

@@ -132,12 +132,13 @@
       say(a ? 'Keep it at the front-right. These eight turns move the other three corners round.' : 'Hold the cube any way round and do these eight turns.', a ? 3 : 2, g); each(3, g);
       say(z === 4 ? 'Every corner is in its own place now.' : a ? 'Not there yet, so do exactly the same again.' : 'One corner is in place now.', 3, good(end).map(n => P(at(end, n))));
     } else if (id === 'ytwist' && piece) {
-      const g = [P(piece, Y)], w = P(piece);
-      say(first ? 'This corner doesn’t have {Y} on top, so it needs twisting.' : 'This is the next corner to twist.', first ? 0 : 2, [w]);
-      setup.forEach(m => go(m, isY(m) ? 'Turn the whole cube so the corner is at the front-right. From now on, keep this side facing you.' : 'Turn only the top, to bring that corner to the front-right.', isY(m) ? 0 : 2, [w]));
-      say(`Do the same four turns ${x.reps} times. ${first ? 'The rest of the cube will look scrambled, but it comes back.' : ''}`.trim(), 1, g);
-      turns.forEach((m, i) => go(m, `${i % 4 ? '' : `Round ${i / 4 + 1} of ${x.reps}. `}${TURN[m.m]}`, 1, g));
-      say(UC.every(n => at(end, n)[0] === Y) ? '{Y} is on top of every corner now.' : '{Y} is on top, so this corner is done. Leave the lower layers as they are.', 3, g);
+      const w = [P(piece)], f = c(col(st0, 'F')), you = at(ready, 'UFR')[1] === Y, g = [P(piece, Y)];
+      if (first) say(`Hold the cube with {Y} on top and ${f} facing you. Keep ${f} facing you until the cube is solved.`, 0, [K(Y), K(col(st0, 'F'))]);
+      say(`${first ? 'Find a top corner without {Y} on top.' : 'Find the next corner without {Y} on top.'} ${setup.length ? 'We’ll use this one.' : 'This one is already at the front-right.'}`, 1, w);
+      setup.forEach(m => go(m, 'Turn only the top, to bring that corner to the front-right.', 1, w));
+      say(`Its {Y} faces ${you ? 'you' : 'right'}, so this corner takes ${x.reps} rounds of the four turns.`, 2, g);
+      turns.forEach((m, i) => go(m, `${i % 4 ? '' : `Round ${i / 4 + 1} of ${x.reps}. `}${TURN[m.m]}`, 2, g));
+      say(UC.every(n => at(end, n)[0] === Y) ? 'Every corner has {Y} on top now, and the lower layers are back.' : 'That corner is done. The lower layers still look scrambled, and that’s right. Leave them as they are.', UC.every(n => at(end, n)[0] === Y) ? 4 : 3, g);
     } else if (id === 'pairs') {
       const g = x.focus.map(q => P(q));
       if (x.out) {
@@ -170,7 +171,7 @@
       say(one ? `The other three edges have to move round, ${/anti/.test(x.title) ? 'anticlockwise' : 'clockwise'}.` : /^Opp/.test(x.title) ? 'Each edge has to swap with the one opposite.' : 'Each edge has to swap with the one next to it.', 2, rest);
       each(2, []); say('The edges are in order now.', 2, UE.map(n => P(at(end, n), at(end, n)[1])));
     } else { // the last turn of the top, in either route
-      const n = id === 'ep' ? 2 : 3; say('Everything is in order. Only the top still needs turning.', n);
+      const n = id === 'ep' ? 2 : 4; say('Everything is in order. Only the top still needs turning.', n);
       alg.forEach(m => go(m, 'Turn the top until the sides match.', n));
     }
     return out;

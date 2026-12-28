@@ -16,7 +16,7 @@ const SEES = { // start position of each case, in the order listed
   ycross: [s => upE(s) === '', s => upE(s) === 'UB,UL', s => upE(s) === 'UR,UL'], eo: [s => upE(s) === '', s => upE(s) === 'UB,UL', s => upE(s) === 'UR,UL'],
   yedges: [s => UE.filter(k => home(s, k)).join() === 'UR,UB', s => UE.filter(k => home(s, k)).join() === 'UF,UB', s => all(C.apply(s, 'U'), UE)],
   yplace: [s => placed(s) === 'UFR', s => placed(s) === ''],
-  ytwist: [s => at(s, 'UFR')[2] === Y, s => at(s, 'UFR')[1] === Y, s => at(s, 'UFR')[0] === Y && upC(s) !== UC.join(), s => upC(s) === UC.join()],
+  ytwist: [s => at(s, 'UFR')[1] === Y, s => at(s, 'UFR')[2] === Y, s => at(s, 'UFR')[0] === Y && upC(s) !== UC.join(), s => upC(s) === UC.join()],
   co: [s => upC(s) === 'UFL', s => upC(s) === 'UBR', s => upC(s) === '', s => upC(s) === '', s => upC(s) === 'UBL,UBR', s => upC(s) === 'UFR,UFL', s => upC(s) === 'UFR,UBL'],
   cp: [s => heads(s) === 'L', s => heads(s) === ''], ep: [s => side(s, 45) && !side(s, 18), s => side(s, 45) && !side(s, 18), s => ![18, 9, 45, 36].some(a => side(s, a)), s => ![18, 9, 45, 36].some(a => side(s, a)), s => C.isSolved(C.apply(s, 'U'))],
 };
@@ -32,7 +32,6 @@ for (const id of Object.keys(Cases.STAGE)) {
   L.forEach((c, i) => {
     n++; const s = Cases.start(id, c, cent), end = C.applyAll(s, c.alg), goal = Cases.goal(id, cent, c.only), full = C.applyAll(C.solvedState(), C.invertAll([...C.parse(c.alg), ...C.parse(c.rest || '')])), tag = `${id} ${i} (${c.name})`;
     if (id !== 'pairs' && !SEES[id][i](s)) fail(tag, 'picture does not match the words');
-    if (id === 'ytwist' && false) return;
     if (id === 'cross') { if (!home(end, 'DF') || end[31] !== W || UE.filter(k => at(end, k)[0] === W).length !== 3) fail(tag, 'does not land one petal'); }
     else if (!c.rest && key(end) !== key(goal)) fail(tag, 'turns do not finish it');
     if (c.rest && !(THEN[`${id} ${i}`] || (() => false))(end)) fail(tag, 'does not lead where it says');
@@ -67,7 +66,7 @@ function byGuide(state, route) {
     for (let g = 0; !done[id](s); g++) {
       if (g > 40) return `stuck in ${id}`;
       let best = null;
-      const spins = id === 'ytwist' && !first ? [''] : H;
+      const spins = id === 'ytwist' ? [''] : H;
       for (const h of spins) for (const t of (['ytwist', 'yplace', 'cross'].includes(id) ? [''] : T)) {
         const x = C.applyAll(C.applyAll(s, h), t); const c6 = [0, 1, 2, 3, 4, 5].map(f => x[f * 9 + 4]);
         Cases.list(id).forEach((c, i) => {
@@ -78,7 +77,7 @@ function byGuide(state, route) {
           else if (id === 'corners' && i === 3) match = at(x, 'DFR').includes(W) && !home(x, 'DFR') && !UC.some(k => at(x, k).includes(W));
           else if (id === 'middle' && i === 2) match = !at(x, 'FR').includes(Y) && !home(x, 'FR') && UE.every(k => at(x, k).includes(Y));
           else if (id === 'direct' && i > 3) match = [0, 0, 0, 0, wOn('FR', 'F'), wOn('FL', 'F'), z => at(z, 'DF').includes(W) && !home(z, 'DF')][i](x);
-          else if (id === 'ytwist') match = i === 0 ? at(x, 'UFR')[2] === Y : i === 1 ? at(x, 'UFR')[1] === Y : i === 2 ? !first && at(x, 'UFR')[0] === Y && upC(x).split(',').length < 4 : upC(x).split(',').length === 4;
+          else if (id === 'ytwist') match = i === 0 ? at(x, 'UFR')[1] === Y : i === 1 ? at(x, 'UFR')[2] === Y : i === 2 ? at(x, 'UFR')[0] === Y && upC(x).split(',').length < 4 : upC(x).split(',').length === 4;
           else if (id === 'yplace' && i === 1) match = placed(x) === '';
           else if (id === 'yplace') match = placed(x) === 'UFR';
           else if (['yedges', 'ycross', 'eo', 'cp', 'co'].includes(id) && !(id === 'yedges' && i === 2)) { const y = Cases.start(id, c, c6); match = id === 'yedges' ? SEES[id][i](x) || (i === 1 && SEES[id][1](C.applyAll(x, 'y'))) : id === 'co' ? y.every((v, k) => (v === Y) === (x[k] === Y) || Math.floor(k / 9) === 3 || C.STICKERS[k].p[1] < 1) : SEES[id][i](x); }
@@ -142,11 +141,20 @@ for (const id of ['ycross', 'eo']) Cases.STAGE[id].jumps.forEach(([name, i]) => 
   }
   if (corners.size !== 4) wrong('some corners are missing');
   { // with everything else done, none, one or all four top corners can be in place, never two, and two exactly right means all four are in place
-    const S0 = C.solvedState(), seen = new Map([[S0.join(), S0]]), q = [S0], T = 'U ' + "R' D' R D ".repeat(2) + "U' " + "R' D' R D ".repeat(4), back = { '': '', y: "y'", y2: 'y2', "y'": 'y' };
+    const S0 = C.solvedState(), seen = new Map([[S0.join(), S0]]), q = [S0], T = 'U ' + "D' R' D R ".repeat(2) + "U' " + "D' R' D R ".repeat(4), back = { '': '', y: "y'", y2: 'y2', "y'": 'y' };
     const gens = Object.keys(back).flatMap(h => [one.alg, T.trim()].map(x => `${h} ${x} ${back[h]}`.trim()));
     while (q.length) { const s = q.pop(); for (const g of gens) { const x = C.applyAll(s, g), k = x.join(); if (!seen.has(k)) { seen.set(k, x); q.push(x); } } }
     const bad = [...seen.values()].filter(s => { const n = placed(s).split(',').filter(Boolean).length, right = UC.filter(k => C.at(s, k).join() === C.at(S0, k).join()).length; return ![0, 1, 4].includes(n) || right > 1 && n !== 4; });
     if (seen.size !== 324 || bad.length) wrong('two corners in place', seen.size, bad.length);
+  }
+  { // Finish on your own cube: every set of answers gives a real cube exactly when it should, and the turns solve it without ever turning the whole cube
+    let ok = 0; for (let q = 0; q < 81; q++) { const tw = [0, 1, 2, 3].map(k => Math.floor(q / 3 ** k) % 3), s = Cases.twisted(cent, tw), cw = tw.map((x, i) => (x === 0 ? 0 : (x === 1) === (i % 2 === 0) ? 1 : 2)), can = cw.reduce((a, b) => a + b) % 3 === 0;
+      if (Cases.TOPS.some((n, i) => C.at(s, n)[tw[i]] !== 0) || C.check(s, String).ok !== can) wrong('corner answers', tw); if (!can) { if (!C.isSolved(C.check(s, String).fixable.state) && !C.check(C.check(s, String).fixable.state, String).ok) wrong('no hand fix', tw); continue; }
+      ok++; let x = s; for (const g of Solver.solve(s, 'daisy').stages) for (const st of g.steps) { if (g.id !== 'ytwist') wrong('another stage has work to do', g.id); const n = st.moves.length; let mine = null;
+        st.moves.forEach((m, i) => { if (m.m[0] === 'y') wrong('turns the whole cube'); if (m.kind === 'alg' && !mine) mine = C.at(x, 'UFR'); x = C.apply(x, m.m); if (mine && i < n - 1 && C.at(x, 'UFR')[0] === 0 && C.same(C.at(x, 'UFR'), mine)) wrong('looks finished before the last turn', tw, i); });
+        if (st.reps && (C.at(x, 'UFR')[0] !== 0 || !C.same(C.at(x, 'UFR'), mine))) wrong('corner not finished', tw); }
+      if (!C.isSolved(x)) wrong('does not solve', tw); }
+    if (ok !== 27) wrong('real corner sets', ok); console.log(ok, 'sets of corners solved, and none looks finished too soon');
   }
   // the "after this stage" picture has to be what the turns really do to that cube, however it's held, and the stage's own pictures have to be real cubes
   const real = s => C.isSolved(Solver.solve(s, 'daisy').stages.flatMap(g => g.steps).flatMap(x => x.moves).reduce((q, v) => C.apply(q, v.m), s)); let pictures = 0;
@@ -158,6 +166,6 @@ for (const id of ['ycross', 'eo']) Cases.STAGE[id].jumps.forEach(([name, i]) => 
     if (pic.some((c, i) => c != null && c !== full[i]) || !C.same([0, 1, 2, 3, 4, 5].map(f => pic[f * 9 + 4]), was) || (g.id === 'yplace' && placed(pic).split(',').length !== 4)) wrong('after picture', g.id);
   } }
   console.log(pictures, 'after pictures match the real result');
-  Cases.STAGE.ytwist.jumps.forEach(([name, i]) => { const x = Cases.list('ytwist')[i], s = Cases.start('ytwist', x, cent); if (C.at(s, 'UFR')[name === 'Faces you' ? 1 : 2] !== 0 || C.at(C.applyAll(s, x.alg), 'UFR')[0] !== 0 || C.parse(x.alg).length !== x.reps * 4) wrong('ytwist', name); });
+  Cases.list('ytwist').slice(0, 2).forEach((x, i) => { const s = Cases.start('ytwist', x, cent); if (C.at(s, 'UFR')[i + 1] !== 0 || C.at(C.applyAll(s, x.alg), 'UFR')[0] !== 0 || C.parse(x.alg).length !== x.reps * 4) wrong('ytwist', x.name); });
   console.log('buttons for the later stages checked');
 }

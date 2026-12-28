@@ -1,15 +1,15 @@
 {
   const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id), q = s => document.querySelector(s);
-  const VERSION = 17; // the same number as in sw.js
+  const VERSION = 18; // the same number as in sw.js
   const KEY = 'cube-coach-1', FACE_ORDER = [2, 1, 5, 4, 0, 3]; // front, right, back, left, top, bottom
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private browsing: just don't remember */ } } };
 
   // ---------- state ----------
   const blank = (cent = [0, 1, 2, 3, 4, 5]) => C.STICKERS.map(s => (s.i === 4 ? cent[s.f] : null));
   const S = Object.assign({
-    view: 'home', cube: blank(), auto: [], face: 0, cell: 0, unlocked: false, scramble: null,
+    view: 'home', cube: blank(), auto: [], byHand: false, face: 0, cell: 0, unlocked: false, scramble: null,
     route: 'daisy', oneTrick: false, start: null, pos: 0, learnAt: null,
-    speed: 'normal', stops: 'stage', spot: true, letters: false, voice: true, v: 2,
+    twist: [null, null, null, null], partway: 0, speed: 'normal', stops: 'stage', spot: true, letters: false, voice: true, v: 2,
   }, valid(store.get()));
   // places in a solve are counted differently since version 2, so an older one starts again from its first step
   function valid(v) { return v && Array.isArray(v.cube) && v.cube.length === 54 ? (v.v === 2 ? v : { ...v, pos: 0, v: 2 }) : {}; }
@@ -62,6 +62,7 @@
   // one tick per thing the person does: read a stage card, look at something, or make a turn. S.pos is the next tick to do.
   function build() {
     sol = (S.short && !learn && Solver.rescue(S.start, { oneTrick: S.oneTrick })) || Solver.solve(S.start, S.route, { oneTrick: S.oneTrick }); ticks = [];
+    if (learn?.mine) sol.stages = sol.stages.filter(g => g.id === 'ytwist');
     let st = S.start; const real = sol.stages;
     real.forEach((g, si) => {
       ticks.push({ kind: 'intro', si, st, empty: !g.steps.length });
@@ -130,16 +131,16 @@
   function show() {
     const t = tick(); view.stop(); view.state = t.st;
     const steps = t.kind === 'intro' ? sol.stages[t.si].steps : [];
-    view.glow = t.glow || []; view.focus = !S.spot ? null : t.step ? t.step.focus && [...t.step.focus, ...view.glow.filter(q => q.piece).map(q => q.piece), ...(learn?.item ? [] : finished(sol.stages[t.si].id, ticks[stepStart(S.pos)].st))] : steps.length && steps.every(x => x.focus) ? steps.flatMap(x => x.focus) : null;
+    view.glow = t.glow || []; view.focus = !S.spot || sol.stages[t.si]?.id === 'ytwist' ? null : t.step ? t.step.focus && [...t.step.focus, ...view.glow.filter(q => q.piece).map(q => q.piece), ...(learn?.item ? [] : finished(sol.stages[t.si].id, ticks[stepStart(S.pos)].st))] : steps.length && steps.every(x => x.focus) ? steps.flatMap(x => x.focus) : null;
     view.arrow = t.kind === 'move' ? t.m : null; view.marks = []; view.letters = S.letters; view.label = 'Front';
     const id = t.step || t, at = lookFor(t).join();
     if (id !== lastStep || at !== lastLook) { if (!t.step || id !== lastStep) $('body').scrollTop = 0; lastStep = id; lastLook = at; resetLook(t); }
     const id2 = learn?.item ? caseStage() : sol.stages[t.si].id, held = centresOf(t.st), yaw = t.step ? frontYaw(t.step) : learn?.item ? frontYaw(learn.item) : undefined;
     const end = learn?.item ? undefined : ticks.find((x, i) => i > S.pos && (x.si > t.si || x.kind === 'end'))?.st; // this very cube once the stage is done
-    if (t.kind === 'intro' && !t.empty) aim('duo', id2, held, yaw, [learn ? 'Example cube now' : 'Your cube now', 'After this stage'], end);
+    if (t.kind === 'intro' && !t.empty) aim('duo', id2, held, yaw, [learn && !learn.mine ? 'Example cube now' : 'Your cube now', 'After this stage'], end);
     else if (t.step || learn?.item) aim('corner', id2, held[0] === cent(0) ? held : centresOf(ticks[stepStart(S.pos)].st), yaw, [], end);
     else aim('');
-    view.draw(); if (toldTick !== t) view.pulse(); if (learn && !learn.example) drawCase(); else drawPanel(); drawWays(); save();
+    view.draw(); if (toldTick !== t) view.pulse(); if (learn && !learn.example && !learn.mine) drawCase(); else drawPanel(); if (learn?.mine) S.partway = t.kind === 'end' ? 0 : S.pos; drawWays(); save();
   }
   function resetLook(t = tick()) { back = false; view.moved = false; $('behind').textContent = 'See the back'; view.look(...lookFor(t)); }
   // turns are always shown from the usual side; when there's something to find, the view swings round to it
@@ -239,18 +240,17 @@
   }
   function drawPanel() {
     const t = tick(), g = sol.stages[t.si], W = STAGES[g.id], n = sol.stages.length;
-    // stage rail
-    drawRail(sol.stages.map(s => s.id), t.si, 'stage', i => {
+    if (learn?.mine) drawLearnRail(); else drawRail(sol.stages.map(s => s.id), t.si, 'stage', i => {
       const from = ticks.findIndex(x => x.si === i), len = ticks.filter(x => x.si === i && x.kind !== 'end').length;
       return Math.max(0, Math.min(1, (S.pos - from) / len)) * 100;
     });
     drawTransport(t); $('scrub').setAttribute('aria-valuetext', `Stage ${t.si + 1}, ${W.name}`);
     $('next').textContent = t.kind === 'move' ? 'Show the turn' : t.kind === 'say' ? 'Next' : t.kind === 'end' ? 'Solved' : t.empty ? 'Skip ahead' : 'Start';
 
-    const mine = learn ? `<button data-learn="${learn.si}">Now try it on my cube</button>` : '<button data-act="lost">My cube looks different</button>';
+    const mine = learn && !learn.mine ? `<button data-learn="${t.si}">Now try it on my cube</button>` : '<button data-act="lost">My cube looks different</button>';
     if (t.step) {
       const x = t.step; sayTick(t);
-      $('body').innerHTML = `<p class="kick"><span>${x.pieces ? cap(x.pieces) : `Stage ${t.si + 1} of ${n}`}</span>${learn ? '<span class="tag">Example cube</span>' : x.special ? '<span class="tag">Special case</span>' : ''}${voiceButton()}</p>
+      $('body').innerHTML = g.id === 'ytwist' ? twistPanel(t, mine) : `<p class="kick"><span>${x.pieces ? cap(x.pieces) : `Stage ${t.si + 1} of ${n}`}</span>${learn ? '<span class="tag">Example cube</span>' : x.special ? '<span class="tag">Special case</span>' : ''}${voiceButton()}</p>
         <h2>${rich(W.title)}</h2>${stepList(g.id, t.at)}${chips(x)}${learn && ASK[g.id] ? `<h3>This cube is only an example. ${ASK[g.id]} on yours?</h3>${picks(Cases.STAGE[g.id])}` : learn && Cases.STAGE[g.id].jumps ? '<p class="soft">This cube is only an example. If yours looks different, use the buttons at the bottom.</p>' : ''}${g.id === 'middle' && learn ? `<div class="stack">${wayButton(wayOf(x) === 'right' ? 'left' : 'right', 'Show me one that goes')}</div>` : ''}${kindsButton}
         ${snags(g.id)}<div class="row">${mine}</div>`;
       const on = q('.walk .on'), b = $('body'), low = on.offsetTop + on.offsetHeight - b.offsetTop, top = on.offsetTop - b.offsetTop; // keep the current instruction in sight
@@ -263,10 +263,20 @@
         ${snags(g.id)}<div class="row"><button data-act="steps">See every step</button>${mine}</div>`;
     } else {
       tellTick(t, 'All six sides are done');
-      $('body').innerHTML = `<h2>Solved</h2><p>That took ${sol.turns} turns by the ${ROUTES[sol.route].name.toLowerCase()} route. ${sol.route === 'pairs' ? 'Do the same patterns often enough and you’ll stop needing the prompts.' : 'Scramble it and go again. Try to predict each step before you tap.'}</p>
+      $('body').innerHTML = learn?.mine ? `<h2>Solved</h2><p>Every corner has ${chip(cent(0))} on top and every side matches.</p><div class="stack"><button data-act="home" class="go">Solved it</button><button data-act="restart">Watch it again</button></div><div class="row"><button data-act="lost">My cube isn’t solved</button></div>` : `<h2>Solved</h2><p>That took ${plural(sol.turns)} by the ${ROUTES[sol.route].name.toLowerCase()} route. ${sol.route === 'pairs' ? 'Do the same patterns often enough and you’ll stop needing the prompts.' : 'Scramble it and go again. Try to predict each step before you tap.'}</p>
         <div class="stack"><button data-act="new" class="go">Enter another cube</button><button data-act="practise">Practise on a scramble</button><button data-act="restart">Replay this solve</button></div>
         <div class="row"><button data-act="lost">My cube isn’t solved</button></div>`;
     }
+  }
+
+  // Finish keeps one layout from the first corner to the last: which round this is, its four turns, and the instructions underneath
+  function twistPanel(t, mine) {
+    const x = t.step, lead = x.moves.findIndex(m => m.kind === 'alg'), n = t.m ? t.mi - lead : -1, over = !t.m && t.at > 2, round = over ? x.reps - 1 : Math.max(0, Math.floor(n / 4));
+    const title = !x.reps ? 'Line up the top' : n >= 0 ? `Round ${round + 1} of ${x.reps}` : t.m ? 'Turn only the top' : ['Hold it like this', 'Find the corner', `${x.reps} rounds for this corner`][t.at] || 'That corner’s done';
+    const btn = j => { const m = x.moves[lead + round * 4 + j].m, i = ticks.findIndex(k => k.step === x && k.mi === lead + round * 4 + j); return `<button data-go="${i}" class="${i < S.pos ? 'was' : i === S.pos ? 'is' : ''}" aria-label="Round ${round + 1}, turn ${j + 1}, ${glyph(m)}. ${TURN[m]}"${i === S.pos ? ' aria-current="step"' : ''}><b>${glyph(m)}</b><span>${SHORT[m]}</span></button>`; };
+    return `<p class="kick"><span>${x.pieces ? cap(x.pieces) : 'Last turn'}</span>${learn && !learn.mine ? '<span class="tag">Example cube</span>' : ''}${voiceButton()}</p><h2>${title}</h2>
+      ${x.reps ? `<div class="turns" style="--n:4">${[0, 1, 2, 3].map(btn).join('')}</div><p class="soft">${rich('Finish all four turns of every round. This corner’s {Y} comes up on the very last one.')}</p>` : ''}
+      ${stepList('ytwist', t.at)}${snags('ytwist')}<div class="row">${mine}</div>`;
   }
 
   // ---------- sheets ----------
@@ -285,8 +295,8 @@
   const seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button data-set="${k}" data-v="${v}" aria-pressed="${S[k] === v}">${l}</button>`).join('')}</div>`;
   const toggle = (k, l) => `<label class="check"><input type="checkbox" id="t-${k}" data-toggle="${k}"${S[k] ? ' checked' : ''}><span>${l}</span></label>`;
   function optionsSheet() {
-    const following = learn && !learn.example;
-    openSheet(`${head('Options')}${following ? '' : `<div class="stack"><button data-act="steps">See every step</button><button data-act="lost">My cube looks different</button><button data-act="routes">Change route</button></div>`}
+    const following = learn && !learn.example && !learn.mine;
+    openSheet(`${head('Options')}${following ? '' : `<div class="stack"><button data-act="steps">See every step</button><button data-act="lost">My cube looks different</button>${learn?.mine ? '' : '<button data-act="routes">Change route</button>'}</div>`}
       <h3>Speed</h3>${seg('speed', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])}
       ${following ? '' : `<h3>When playing, stop at</h3>${seg('stops', [['step', 'Each step'], ['stage', 'Each stage'], ['never', 'The end']])}${toggle('spot', 'Dim the pieces that don’t matter yet')}`}${toggle('letters', 'Show colour letters on stickers')}${synth ? toggle('voice', 'Read the instructions aloud') : ''}
       <h3>What the letters mean</h3><div class="moves">${['R', "R'", 'L', "L'", 'U', "U'", 'F', "F'", 'D', "D'", 'M', 'R2'].map(m => `<b>${glyph(m)}</b><span>${TURN[m]}</span>`).join('')}<b>${SPIN.replace('<svg', '<svg width="20" height="20"')}</b><span>Turn the whole cube in your hands. No layers move.</span></div>`);
@@ -301,83 +311,109 @@
   }
 
   // ---------- entering the cube ----------
-  const SIDE = ['top', 'right', 'front', 'bottom', 'left', 'back'];
-  const AROUND = [[5, 1, 2, 4], [0, 5, 3, 2], [0, 1, 3, 4], [2, 1, 5, 4], [0, 2, 3, 5], [0, 4, 3, 1]]; // neighbours: above, right, below, left
+  // Each side is copied down whichever way up it's being held. Its centre says which side it is, and Cube.fit works out how the sides go together.
   const LOOK = [[0, 1.25], [-Math.PI / 2, 0.3], [0, 0.3], [0, -1.25], [Math.PI / 2, 0.3], [Math.PI, 0.3]];
-  const filled = () => S.cube.filter(x => x != null).length;
-  function holdText(f) {
-    const c = k => chip(cent(k)), C1 = k => chip(cent(k), true);
-    if (f === 0) return `Turn the cube back to ${c(2)} facing you, then tip the top towards you. Now ${c(0)} faces you and ${c(2)} is underneath.`;
-    if (f === 3) return `Go back to ${c(2)} facing you with ${c(0)} on top, then tip the top away from you. Now ${c(3)} faces you and ${c(2)} is above it.`;
-    return `Hold the cube with ${c(0)} on top and the ${c(f)} centre facing you.`;
-  }
+  const sideOf = i => Math.floor(i / 9), squares = f => [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => f * 9 + k), blanks = f => squares(f).filter(i => S.cube[i] == null).length, sideChip = f => chip(cent(f));
+  const known = r => r.cubes.length || r.near.length || !r.sure; // some real cube, or one that's been twisted by hand, still fits
+  let clash = false, ties = null, undo = [];
   function edit(face = S.face) {
-    pause(); aim(''); learn = null; S.start = null; S.view = 'edit'; S.face = face; document.body.dataset.view = 'edit'; drawEdit(); lookAt(); save();
+    pause(); aim(''); learn = null; S.start = null; S.view = 'edit'; S.face = face; ties = null; undo = []; document.body.dataset.view = 'edit';
+    if (new Set(S.auto.map(sideOf)).size > 1) S.auto = []; // squares worked out one at a time by version 17
+    setFace(face);
   }
-  function lookAt(ms) { const [y, p] = LOOK[FACE_ORDER[S.face]]; view.look(y + (p === 0.3 ? -0.35 : -0.2), p, ms); }
-  // fill in what can be worked out from the squares entered by hand; done afresh after every change, so a corrected mistake corrects these too
-  let clash = null;
+  function lookAt(ms) { const [y, p] = LOOK[FACE_ORDER[S.face]]; view.look(y + (p === 0.3 ? -0.35 : 0), p, ms); }
+  // once five sides are in, the sixth can usually be worked out; done afresh after every change
   function workOut() {
-    S.auto.forEach(i => { S.cube[i] = null; }); const r = C.deduce(S.cube);
-    clash = r.clash ? r.where.flatMap(n => C.slot[n]) : null; S.auto = r.sure; S.cube = r.state;
+    S.auto.forEach(i => { S.cube[i] = null; }); S.auto = []; clash = false;
+    const full = [0, 1, 2, 3, 4, 5].filter(f => !blanks(f)); if (full.length < 2 || full.length > 5) return;
+    const r = C.fit(S.cube); clash = !known(r); if (clash || full.length < 5 || !r.sure || !r.cubes.length || S.byHand) return;
+    const f = [0, 1, 2, 3, 4, 5].find(blanks), pics = r.cubes.map(x => squares(f).map(i => x[i])), norm = a => [0, 1, 2, 3].map(k => C.turned(a, k).join()).sort()[0];
+    if (squares(f).some(i => i % 9 !== 4 && S.cube[i] != null) || new Set(pics.map(norm)).size > 1) return;
+    S.auto = squares(f).filter(i => i % 9 !== 4); S.auto.forEach(i => { S.cube[i] = pics[0][i % 9]; });
   }
   function drawEdit() {
-    const f = FACE_ORDER[S.face], bad = problems ? problems.problems.flatMap(p => p.stickers) : clash || [];
-    Object.assign(view, { state: S.cube, glow: [], focus: null, arrow: null, label: '', letters: S.letters, marks: bad.length && bad.length < 9 ? bad : [f * 9 + S.cell] }); view.stop(); view.draw();
+    if (ties) return drawTies();
+    const f = FACE_ORDER[S.face], bad = problems?.stickers || [], mine = S.auto.includes(f * 9), only = S.cube.map((c, i) => (sideOf(i) === f ? c : null)), here = bad.filter(i => sideOf(i) === f);
+    Object.assign(view, { state: only, glow: [], focus: null, arrow: null, label: '', letters: S.letters, marks: here.length ? here : mine || S.cell < 0 ? [] : [f * 9 + S.cell] }); view.stop(); view.draw();
     $('back').textContent = 'Home'; $('now').innerHTML = '';
-    const counts = COLOURS.map((_, i) => S.cube.filter(x => x === i).length), left = 54 - filled();
-    const cell = i => { const c = S.cube[f * 9 + i], fixed = i === 4 && !S.unlocked; return `<button data-cell="${i}" class="${i === S.cell ? 'sel ' : ''}${bad.includes(f * 9 + i) ? 'bad' : ''}${S.auto.includes(f * 9 + i) ? ' auto' : ''}" style="${c == null ? '' : `--k:${COLOURS[c].hex};`}--t:${c == null ? '#fff' : ink(c)}" ${fixed ? 'disabled style="opacity:1"' : ''} aria-label="Row ${Math.floor(i / 3) + 1}, column ${i % 3 + 1}, ${c == null ? 'blank' : nameOf(c)}${S.auto.includes(f * 9 + i) ? ', worked out for you' : ''}">${S.letters && c != null ? nameOf(c)[0].toUpperCase() : ''}</button>`.replace(/style="([^"]*)" disabled style="opacity:1"/, 'style="$1;opacity:1" disabled'); };
-    const mini = (F, k) => `<button data-face="${k}" class="${k === S.face ? 'on' : ''}" aria-label="${cap(SIDE[F])} side"${k === S.face ? ' aria-current="true"' : ''}><span class="mini">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => { const c = S.cube[F * 9 + i]; return `<i class="${bad.includes(F * 9 + i) ? 'bad' : ''}" style="${c == null ? '' : `--k:${COLOURS[c].hex}`}"></i>`; }).join('')}</span></button>`;
-    const gaps = k => S.cube.slice(FACE_ORDER[k] * 9, FACE_ORDER[k] * 9 + 9).filter(x => x == null).length, todo = [1, 2, 3, 4, 5].map(d => (S.face + d) % 6).find(gaps), full = !gaps(S.face);
+    const counts = COLOURS.map((_, i) => S.cube.filter(x => x === i).length), left = S.cube.filter(x => x == null).length;
+    const cell = i => { const c = S.cube[f * 9 + i], fixed = i === 4 && !S.unlocked; return `<button data-cell="${i}" class="${i === S.cell && !mine ? 'sel ' : ''}${bad.includes(f * 9 + i) ? 'bad' : ''}${mine ? ' auto' : ''}" style="${c == null ? '' : `--k:${COLOURS[c].hex};`}--t:${c == null ? '#fff' : ink(c)}${fixed ? ';opacity:1' : ''}"${fixed ? ' disabled' : ''} aria-label="Row ${Math.floor(i / 3) + 1}, column ${i % 3 + 1}, ${c == null ? 'blank' : nameOf(c)}${mine ? ', worked out for you' : ''}">${S.letters && c != null ? nameOf(c)[0].toUpperCase() : ''}</button>`; };
+    const mini = (F, k) => `<button data-face="${k}" class="${k === S.face ? 'on' : ''}" aria-label="${cap(nameOf(cent(F)))} side${blanks(F) ? '' : ', filled in'}"${k === S.face ? ' aria-current="true"' : ''}><span class="mini">${squares(F).map(i => { const c = S.cube[i]; return `<i class="${bad.includes(i) ? 'bad' : ''}" style="${c == null ? '' : `--k:${COLOURS[c].hex}`}"></i>`; }).join('')}</span></button>`;
+    const todo = [1, 2, 3, 4, 5].map(d => (S.face + d) % 6).find(k => blanks(FACE_ORDER[k])), full = !blanks(f), autoSide = S.auto.length ? FACE_ORDER.indexOf(sideOf(S.auto[0])) : -1;
+    const next = mine ? '<button data-act="check" class="go">Yes, it matches</button><button data-act="byhand">No, let me enter it</button>'
+      : autoSide >= 0 ? `<button data-face="${autoSide}" class="go">Last one: check the ${nameOf(cent(FACE_ORDER[autoSide]))} side</button>`
+      : !left ? `<button data-act="check" class="go">${problems ? 'Check it again' : 'All done. Work out my cube'}</button>`
+      : `${todo === undefined ? '' : `<button data-face="${todo}" class="${full ? 'go' : ''}">${full ? 'Next: ' : 'Skip to '}the ${nameOf(cent(FACE_ORDER[todo]))} side</button>`}${undo.length ? '<button data-act="undo">Undo the last square</button>' : ''}`;
     $('body').innerHTML = `${problems ? problemHtml() : ''}
-      <h2>Side ${S.face + 1} of 6: ${chip(cent(f))}</h2>
-      <ol><li>${holdText(f)}</li><li>The bars round the grid show which centre is on each side. Check they match your cube.</li><li>Tap the colour that goes in the outlined square. The outline then moves to the next one.</li></ol>${clash ? `<div class="problem"><h3>That doesn’t fit</h3><p>${clash.length ? 'The striped squares belong to a piece that no cube has.' : 'No cube can have all the colours you’ve entered so far.'} Check them against your cube, and tap any square to change it.</p><p>If most of this side looks wrong, it was probably held a different way up. Open Other ways to fill it in, tap Clear this side, and hold the cube as step 1 says.</p></div>` : ''}${S.auto.length ? `<p class="soft">${S.auto.length} square${S.auto.length === 1 ? ' is' : 's are'} marked with a dot. I worked ${S.auto.length === 1 ? 'it' : 'them'} out from the others, so you can skip ${S.auto.length === 1 ? 'it' : 'them'}.</p>` : ''}
-      <div class="paint"><div class="face">${AROUND[f].map(k => `<u style="--k:${COLOURS[cent(k)].hex}"></u>`).join('')}<div class="grid">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(cell).join('')}</div></div>
+      <h2>Side ${S.face + 1} of 6: ${sideChip(f)}</h2>
+      ${mine ? `<p>I worked this side out from the other five. Find the ${sideChip(f)} centre on your cube and compare. Any way up is fine, so turn it until it lines up.</p>`
+        : `<ol><li>Find the side with the ${sideChip(f)} centre. Hold it facing you, <strong>any way up</strong>.</li><li>Keep it still and copy it, left to right, starting with the top row.</li><li>Tap each colour, or type its first letter. Backspace takes one back.</li></ol>${full ? '<p class="soft">This side’s full. To change a square, tap it, then its colour.</p>' : ''}`}
+      ${clash && !problems ? '<div class="problem"><h3>One of these squares can’t be right</h3><p>Carry on anyway. Once all six sides are in, I can usually tell you exactly which one it is.</p></div>' : ''}
+      <div class="paint"><div class="face"><div class="grid">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(cell).join('')}</div></div>
       <div class="pal">${[3, 0, 4, 1, 5, 2].map(i => `<button data-paint="${i}" style="--k:${COLOURS[i].hex};--t:${ink(i)}">${cap(nameOf(i))}<small>${counts[i]} of 9</small></button>`).join('')}</div></div>
+      <div class="stack">${next}</div>
       <div class="faces">${FACE_ORDER.map(mini).join('')}</div>
-      <div class="stack">${left ? `${todo === undefined ? '' : `<button data-face="${todo}" class="${full ? 'go' : ''}">${full ? 'This side’s done. Next: ' : 'Skip to '}${nameOf(cent(FACE_ORDER[todo]))}</button>`}<p class="soft">${left} sticker${left === 1 ? '' : 's'} to go. When they’re all in, I’ll check them and show you what to do next.</p>` : `${S.auto.length ? '<p><strong>Compare the dotted squares with your cube.</strong> Tap through the six small pictures above to see each side. If one is different, a colour you entered is wrong.</p>' : ''}<button data-act="check" class="go">${problems ? 'Check it again' : S.auto.length ? 'They match. Check my cube' : 'All done. Check my cube'}</button>`}</div>
+      <p class="soft">The sides don’t have to line up with each other. I’ll work out how they fit together.</p>
       <details${S.unlocked ? ' open' : ''}><summary>Other ways to fill it in</summary><div class="stack">${toggle('unlocked', 'My cube’s centres are arranged differently')}${S.unlocked ? '<p class="soft">Tap a centre, then its real colour. The two centres swap.</p>' : ''}
       ${toggle('letters', 'Show colour letters on stickers')}<button data-act="blankface">Clear this side</button><button data-act="new">Clear the whole cube</button></div></details>`;
   }
   function problemHtml() {
-    const fx = problems.fixable, g = problems.guess, box = (p, i) => `<div class="problem"><h3>${p.title}</h3><p>${p.text}</p>${p.stickers.length ? `<button data-show="${i}">Show me</button>` : ''}</div>`, l = problems.problems.map(box), n = l.length - 1;
-    if (g) return `<h2>Nearly there</h2><div class="problem"><h3>${g.title}</h3><p>${g.text}</p><button data-act="guess" class="go">Yes, fix it for me</button></div>${`<details><summary>What didn’t match</summary>${l.join('')}</details>`}`;
-    return `<h2>Something doesn’t match yet</h2><p>That’s usually one side entered the wrong way up, or a sticker or two in the wrong colour. Start with this one:</p>${l[0]}${n > 0 ? `<details><summary>${n} more, which may go once that’s fixed</summary>${l.slice(1).join('')}</details>` : ''}`
-      + (fx ? `<div class="problem"><h3>If your cube really does look like this</h3><p>Check the colours first, because that’s the usual cause. If they’re all right, the cube needs a one-off fix by hand:</p><ol>${fx.steps.map(s => `<li>${s.text}</li>`).join('')}</ol><p>Hold ${chip(cent(0))} on top with ${chip(cent(2))} facing you while you do it.</p><button data-act="fixed">I’ve done that, carry on</button></div>` : '');
+    const p = problems, n = p.near && C.check(p.near, nameOf).fixable;
+    const byHand = n ? `<p>Hold ${sideChip(0)} on top with ${sideChip(2)} facing you while you do this:</p><ol>${n.steps.map(x => `<li>${x.text}</li>`).join('')}</ol><button data-act="fixed">I’ve done that, carry on</button>` : '';
+    return `<h2>${p.title}</h2><div class="problem"><p>${p.text}</p>${p.fix ? '<button data-act="guess" class="go">Yes, fix it for me</button>' : ''}${(p.sides || []).map(f => `<button data-face="${FACE_ORDER.indexOf(f)}">Look at the ${nameOf(cent(f))} side</button>`).join('')}${!p.fix && !p.sides ? byHand : ''}</div>${byHand && (p.fix || p.sides) ? `<details><summary>No, my cube really does look like that</summary><div class="problem"><p>Then a piece has been twisted or put back wrongly, and it needs a one-off fix.</p>${byHand}</div></details>` : ''}`;
   }
   function paint(c) {
-    const i = FACE_ORDER[S.face] * 9 + S.cell;
-    if (S.cell === 4) {
+    if (S.auto.includes(FACE_ORDER[S.face] * 9)) ACT.byhand();
+    if (S.cell < 0) return;
+    const base = FACE_ORDER[S.face] * 9, at = S.cell, i = base + at;
+    if (at === 4) {
       if (!S.unlocked) { S.cell = 5; return drawEdit(); }
-      const j = [4, 13, 22, 31, 40, 49].find(k => S.cube[k] === c), old = S.cube[i]; S.cube[i] = c; S.cube[j] = old; workOut();
+      const j = [4, 13, 22, 31, 40, 49].find(k => S.cube[k] === c), old = S.cube[i]; S.cube[i] = c; S.cube[j] = old; undo = []; workOut();
     } else {
-      const at = S.cell, was = S.cube[i], base = i - at; S.auto = S.auto.filter(k => k !== i); S.cube[i] = c; workOut();
-      const gap = [1, 2, 3, 4, 5, 6, 7, 8].map(d => (at + d) % 9).find(k => S.cube[base + k] == null); // on to the next blank, or the next square when changing one
-      S.cell = was == null ? gap ?? at : Math.min(8, at + (at === 3 ? 2 : 1));
+      const was = S.cube[i]; undo.push([S.face, at, was]); S.cube[i] = c; workOut();
+      const gap = [1, 2, 3, 4, 5, 6, 7, 8].map(d => (at + d) % 9).find(k => S.cube[base + k] == null); // on to the next blank
+      S.cell = gap ?? -1; // a full side has no square picked, so one colour too many can't spoil it
     }
     problems = null; const y = $('body').scrollTop; drawEdit(); $('body').scrollTop = y; save();
   }
-  function setFace(k, cell) { S.face = k; const f = FACE_ORDER[k]; const gap = [0, 1, 2, 3, 5, 6, 7, 8].find(i => S.cube[f * 9 + i] == null); S.cell = cell ?? gap ?? 0; drawEdit(); lookAt(); save(); }
-  // most mistakes are one side entered turned round, or a sticker or two in the wrong colour: if exactly one such change makes a real cube, offer it
-  const TURNED = [6, 3, 0, 7, 4, 1, 8, 5, 2];
-  function guess(cube) {
-    const good = s => C.check(s, nameOf).ok, hits = new Map(), add = (s, title, text, face, cell) => { if (good(s)) hits.set(s.join(), { state: s, title, text, face, cell }); };
-    const turn = (s, f, k) => { let t = s; for (; k; k--) { const u = t; t = u.slice(); TURNED.forEach((from, i) => { t[f * 9 + i] = u[f * 9 + from]; }); } return t; }, side = f => chip(cent(f));
-    for (let f = 0; f < 6; f++) for (let k = 1; k < 4; k++) add(turn(cube, f, k), `The ${side(f)} side looks turned round`, 'All its colours fit if that side is turned. It was probably held a different way when you filled it in.', f);
-    if (!hits.size) for (let f = 0; f < 6; f++) for (let g = f + 1; g < 6; g++) for (let k = 1; k < 4; k++) for (let j = 1; j < 4; j++) add(turn(turn(cube, f, k), g, j), `The ${side(f)} and ${side(g)} sides look turned round`, 'All their colours fit if those two sides are turned. They were probably held a different way when you filled them in.', f);
-    const where = i => `${side(Math.floor(i / 9))} side, row ${Math.floor(i % 9 / 3) + 1}, square ${i % 3 + 1}`;
-    if (!hits.size) for (let i = 0; i < 54; i++) if (i % 9 !== 4) for (let c = 0; c < 6; c++) if (c !== cube[i]) { const s = cube.slice(); s[i] = c; add(s, 'One sticker looks wrong', `${where(i)}: you have ${chip(cube[i])}, but it should be ${chip(c)}. Check it on your cube.`, Math.floor(i / 9), i % 9); }
-    if (!hits.size) for (let i = 0; i < 54; i++) for (let j = i + 1; j < 54; j++) if (i % 9 !== 4 && j % 9 !== 4 && cube[i] !== cube[j]) { const s = cube.slice(); [s[i], s[j]] = [s[j], s[i]]; add(s, 'Two stickers look swapped', `${where(i)} should be ${chip(cube[j])}, and ${where(j)} should be ${chip(cube[i])}. Check them on your cube.`, Math.floor(i / 9), i % 9); }
-    return hits.size === 1 ? [...hits.values()][0] : null;
+  function takeBack() {
+    if (!undo.length) return; const [face, cell, was] = undo.pop(); S.cube[FACE_ORDER[face] * 9 + cell] = was; problems = null; workOut(); const moved = face !== S.face; S.face = face; S.cell = cell; const y = $('body').scrollTop; drawEdit(); $('body').scrollTop = y; if (moved) lookAt(); save();
+  }
+  function setFace(k, cell) { S.face = k; const f = FACE_ORDER[k], gap = [0, 1, 2, 3, 5, 6, 7, 8].find(i => S.cube[f * 9 + i] == null); S.cell = cell ?? gap ?? -1; drawEdit(); lookAt(); save(); }
+  // nothing fits: look for the one square, or the two swapped squares, that would put it right, and failing that for the side to blame
+  function diagnose(cube, near) {
+    const hits = C.slips(cube), n = [0, 1, 2, 3, 4, 5].map(c => cube.filter(x => x === c).length), odd = n.filter(x => x !== 9).length, spot = i => `${sideChip(sideOf(i))} side, row ${Math.floor(i % 9 / 3) + 1}, square ${i % 3 + 1}`;
+    if (hits.length === 1) {
+      const { fix, stickers } = hits[0], one = stickers.length === 1;
+      return { near, fix, stickers, title: one ? 'One square looks wrong' : odd ? 'Two squares look wrong' : 'Two squares look swapped', text: `${stickers.map(i => `${spot(i)}: you have ${chip(cube[i])}, but it should be ${chip(fix[i])}.`).join(' ')} Check ${one ? 'it' : 'them'} on your cube.` };
+    }
+    const some = [...new Set(hits.flatMap(h => h.stickers))];
+    if (some.length && some.length < 9) return { near, stickers: some, sides: [...new Set(some.map(sideOf))], title: 'I’ve nearly found the mistake', text: 'It’s among the striped squares. Compare them with your cube.' };
+    if (near) return { near, stickers: [], title: 'This cube can’t be solved by turning', text: 'All the pieces are real, but one has been twisted or put back wrongly. That happens when a cube is dropped, taken apart or knocked.' };
+    const blame = [0, 1, 2, 3, 4, 5].filter(f => known(C.fit(cube.map((c, i) => (sideOf(i) === f && i % 9 !== 4 ? null : c)))));
+    const count = odd ? ` You have ${n.map((x, c) => (x > 9 ? `${x} ${nameOf(c)}` : '')).filter(Boolean).join(' and ')}, and there should be 9 of each.` : '';
+    return blame.length && blame.length < 4 ? { stickers: [], sides: blame, title: blame.length === 1 ? 'One side doesn’t fit' : 'Something doesn’t fit', text: `The other sides go together, so the mistake is probably on ${blame.length === 1 ? 'this one' : 'one of these'}. Compare it with your cube, square by square.${count}` }
+      : { stickers: [], sides: [], title: 'The sides don’t fit together yet', text: `There’s probably a mistake on more than one side.${count} Tap each small picture and compare that side with your cube. Any way up is fine.` };
   }
   function checkCube() {
-    const r = C.check(S.cube, nameOf); if (!r.ok) r.guess = guess(S.cube);
-    if (r.ok) { problems = null; S.scramble = null; return routes(S.cube); }
-    problems = r; if (r.guess) { S.face = FACE_ORDER.indexOf(r.guess.face); S.cell = r.guess.cell ?? 0; } drawEdit(); if (r.guess) lookAt(); $('body').scrollTop = 0;
-    if (r.fixable && !r.guess) { view.marks = r.fixable.steps.flatMap(s => s.stickers); view.label = 'Front'; view.look(CubeView.REST.yaw); }
+    const r = C.fit(S.cube); problems = null;
+    if (r.cubes.length > 1) { ties = r.cubes; return drawTies(); }
+    if (r.cubes.length) return settle(r.cubes[0]);
+    S.auto = []; problems = diagnose(S.cube, r.near[0]); const at = problems.stickers[0]; if (at !== undefined) { S.face = FACE_ORDER.indexOf(sideOf(at)); S.cell = at % 9; } else if (problems.sides?.length) S.face = FACE_ORDER.indexOf(problems.sides[0]);
+    drawEdit(); lookAt(); $('body').scrollTop = 0; save();
+  }
+  function settle(cube) { S.cube = cube.slice(); S.auto = []; S.byHand = false; ties = problems = null; clash = false; undo = []; S.scramble = null; routes(S.cube); }
+  // a few nearly solved cubes fit together in more than one way: ask about the square that tells them apart best
+  function drawTies() {
+    const at = [...squares(2), ...squares(0), ...squares(1)].concat([...squares(5), ...squares(4), ...squares(3)]).map(i => [i, new Set(ties.map(s => s[i])).size]).sort((a, b) => b[1] - a[1])[0][0], f = sideOf(at), k = at % 9;
+    Object.assign(view, { state: ties[0].map((c, i) => (ties.every(s => s[i] === c) ? c : null)), glow: [], focus: null, arrow: null, label: 'Front', letters: S.letters, marks: [at] }); view.stop(); view.look(f === 4 ? -CubeView.REST.yaw : f === 5 ? Math.PI - CubeView.REST.yaw : CubeView.REST.yaw, f === 3 ? -0.5 : CubeView.REST.pitch); view.draw();
+    $('back').textContent = 'Home'; $('now').innerHTML = '';
+    $('body').innerHTML = `<h2>One last question</h2><p>Your sides fit together in ${ties.length} different ways, so I need to know one more colour.</p><ol><li>Hold the cube with ${sideChip(0)} on top and ${sideChip(2)} facing you.</li><li>Find the outlined square. It’s on the ${sideChip(f)} side.</li><li>Tap its colour.</li></ol>
+      <div class="picks">${[...new Set(ties.map(s => s[at]))].map(c => `<button data-tie="${at}:${c}"><strong>${chip(c, true)}</strong></button>`).join('')}</div><div class="row"><button data-act="again">Go back to the sides</button></div>`; $('body').scrollTop = 0;
   }
 
   // ---------- choosing a route ----------
+  const plural = n => `${n} turn${n === 1 ? '' : 's'}`;
   let options = {};
   function routes(state) {
     pause(); aim(''); learn = null; S.start = state.slice(); S.pos = 0; S.view = 'route'; document.body.dataset.view = 'route'; drawRoutes(); save();
@@ -389,8 +425,8 @@
     const near = S.scramble ? null : Solver.rescue(S.start, { oneTrick: S.oneTrick });
     options = Object.fromEntries(Object.keys(ROUTES).map(k => [k, Solver.solve(S.start, k, { oneTrick: S.oneTrick }).turns])); const max = Math.max(...Object.values(options));
     const done = Solver.solve(S.start, S.route, { oneTrick: S.oneTrick }).stages, from = done.findIndex(g => g.steps.length);
-    $('body').innerHTML = `${near ? `<h2>There’s a short way back</h2><p>Your cube only came apart near the end. ${near.back} turns put the bottom two layers back together, and then the last stages finish it. That’s ${near.turns} turns in all, and you don’t start again.</p><p>Hold it with ${chip(cent(0))} on top and ${chip(cent(2))} facing you, then tap the button.</p><div class="stack"><button data-act="short" class="go">Show me the way back</button></div>` : S.scramble ? '' : `<h2>Your cube is fine</h2><p>It can be solved. ${from > 0 ? `The first ${from === 1 ? 'stage is' : `${from} stages are`} already done, so you’ll start at ${STAGES[done[from].id].name}.` : 'I’ll show you every turn from here.'} Hold it with ${chip(cent(0))} on top and ${chip(cent(2))} facing you.</p>`}${S.scramble ? `<h3>Scramble a solved cube to match</h3><p>Hold ${chip(cent(0))} on top and ${chip(cent(2))} facing you, then do these turns. Or just watch.</p><p class="scr">${S.scramble.map(glyph).join(' ')}</p>` : ''}
-      ${near ? '<h3>Or solve it from the beginning</h3>' : S.scramble ? '<h2>How do you want to solve it?</h2>' : '<h3>Pick a way to solve it, then tap Start solving</h3>'}<div class="stack" role="radiogroup" aria-label="Route">${Object.entries(ROUTES).map(([k, r]) => `<button class="route" role="radio" data-route="${k}" aria-checked="${S.route === k}"><strong><span>${r.name}</span><span>${options[k]} turns</span></strong><i style="--w:${options[k] / max * 100}%"></i><span>${rich(r.text)}</span></button>`).join('')}</div>
+    $('body').innerHTML = `${near ? `<h2>There’s a short way back</h2><p>Your cube only came apart near the end. ${near.turns === near.back ? `${plural(near.turns)} will finish it.` : `${plural(near.back)} will put the bottom two layers back together, and then the last stages finish it. That’s ${plural(near.turns)} in all, and you don’t start again.`}</p><p>Hold it with ${chip(cent(0))} on top and ${chip(cent(2))} facing you. It should look just like the picture. If it does, tap the button.</p><div class="stack"><button data-act="short" class="go">Show me the way back</button></div>` : S.scramble ? '' : `<h2>Your cube is fine</h2><p>It can be solved. ${from > 0 ? `The first ${from === 1 ? 'stage is' : `${from} stages are`} already done, so you’ll start at ${STAGES[done[from].id].name}.` : 'I’ll show you every turn from here.'} Hold it with ${chip(cent(0))} on top and ${chip(cent(2))} facing you. It should look just like the picture.</p>`}${S.scramble ? `<h3>Scramble a solved cube to match</h3><p>Hold ${chip(cent(0))} on top and ${chip(cent(2))} facing you, then do these turns. Or just watch.</p><p class="scr">${S.scramble.map(glyph).join(' ')}</p>` : ''}
+      ${near ? '<h3>Or solve it from the beginning</h3>' : S.scramble ? '<h2>How do you want to solve it?</h2>' : '<h3>Pick a way to solve it, then tap Start solving</h3>'}<div class="stack" role="radiogroup" aria-label="Route">${Object.entries(ROUTES).map(([k, r]) => `<button class="route" role="radio" data-route="${k}" aria-checked="${S.route === k}"><strong><span>${r.name}</span><span>${plural(options[k])}</span></strong><i style="--w:${options[k] / max * 100}%"></i><span>${rich(r.text)}</span></button>`).join('')}</div>
       ${S.route === 'pairs' ? '' : toggle('oneTrick', 'Repeat one set of turns for the first corners. More turns, less to remember.')}
       <div class="stack"><button data-act="start" class="${near ? '' : 'go'}">Start solving</button></div>`;
   }
@@ -406,20 +442,21 @@
   function openLearn(route, si = 0) {
     pause();
     if (!learn) learn = { keep: { cube: S.cube, start: S.start, scramble: S.scramble, route: S.route, pos: S.pos, view: resumeView } };
-    else if (learn.example || learn.ret) { const { view: _, ...mine } = learn.keep; Object.assign(S, mine); }
-    Object.assign(learn, { route, si, item: null, example: false, ret: null });
+    else if (learn.example || learn.ret || learn.mine) { const { view: _, ...mine } = learn.keep; Object.assign(S, mine); }
+    if (ROUTES[route].stages[si] === 'ytwist' && !learn.mine && !S.partway) S.twist = [null, null, null, null]; // a new cube, so ask about its corners afresh
+    Object.assign(learn, { route, si, item: null, example: false, ret: null, mine: false });
     S.learnAt = { route, si }; S.view = 'learn'; document.body.dataset.view = 'learn'; ticks = []; lastStep = null;
     drawStage(); drawWays(); $('body').scrollTop = 0; save(); awake();
   }
   function drawLearnRail() {
-    $('back').textContent = learn.item ? 'Back' : 'Home';
+    $('back').textContent = learn.item || learn.mine ? 'Back' : 'Home';
     drawRail(ROUTES[learn.route].stages, learn.si, 'learn', i => (i < learn.si ? 100 : 0));
   }
   const kick = () => `<p class="kick"><span>Stage ${learn.si + 1} of ${ROUTES[learn.route].stages.length}, ${ROUTES[learn.route].name} route</span></p>`;
   const onward = go => (learn.si < ROUTES[learn.route].stages.length - 1 ? `<button data-learn="${learn.si + 1}" class="${go ? 'go' : ''}">Done. Next: ${STAGES[ROUTES[learn.route].stages[learn.si + 1]].name}</button>` : `<button data-act="home" class="${go ? 'go' : ''}">Solved it</button>`);
   function drawStage() {
     const id = ROUTES[learn.route].stages[learn.si], W = STAGES[id], K = Cases.STAGE[id]; dropThumbs();
-    document.body.classList.remove('doing'); drawLearnRail();
+    document.body.classList.remove('doing'); drawLearnRail(); if (id === 'ytwist') return drawTwist();
     const cents = SIDES.map(cent); view.stop();
     Object.assign(view, { state: Cases.begin(id, cents), glow: [], focus: null, arrow: null, marks: [], label: 'Front', letters: S.letters });
     view.look(CubeView.REST.yaw, tilt(UNDER[id]?.[0]), 0); view.draw(); $('now').innerHTML = '';
@@ -435,6 +472,29 @@
     document.querySelectorAll('[data-pic]').forEach(cv => thumbs.push(new CubeView(cv, COLOURS, { state: pics[cv.dataset.pic].state, glow: pics[cv.dataset.pic].glow, shadow: false, letters: S.letters, scale: 1.1 })));
     thumbs.push(...drawKinds($('body')));
     document.querySelectorAll('[data-thumb]').forEach(cv => { const c = list[cv.dataset.thumb]; thumbs.push(new CubeView(cv, COLOURS, { state: Cases.start(id, c, [0, 1, 2, 3, 4, 5].map(cent)), yaw: frontYaw(asStep(c)), pitch: c.under ? -0.5 : CubeView.REST.pitch, shadow: false, letters: S.letters, scale: 1.1 })); });
+  }
+  // Finish follows your own cube. With everything else done, where yellow is on the four top corners says exactly what the whole cube looks like.
+  const WHERE = { UFR: 'Front-right', UFL: 'Front-left', UBL: 'Back-left', UBR: 'Back-right' };
+  function drawTwist() {
+    const cents = SIDES.map(cent), st = Cases.twisted(cents, S.twist), todo = S.twist.indexOf(null), now = Cases.TOPS[todo], r = now ? null : C.check(st, nameOf), up = S.twist.every(x => x === 0);
+    aim(''); view.stop(); $('now').innerHTML = '';
+    Object.assign(view, { state: st, glow: [], focus: null, arrow: null, marks: now ? C.slot[now] : [], label: 'Front', letters: S.letters });
+    view.look({ UFL: -CubeView.REST.yaw, UBL: CubeView.REST.yaw + Math.PI, UBR: Math.PI - CubeView.REST.yaw }[now] ?? CubeView.REST.yaw, CubeView.REST.pitch); view.draw();
+    const row = (n, i) => `<div class="${n === now ? 'on' : ''}" role="group" aria-label="${WHERE[n]} corner"><strong>${WHERE[n]}</strong>${['On top', `${chip(cents['URFDLB'.indexOf(n[1])], true)} side`, `${chip(cents['URFDLB'.indexOf(n[2])], true)} side`].map((x, k) => `<button data-twist="${i}:${k}" aria-pressed="${S.twist[i] === k}">${x}</button>`).join('')}</div>`;
+    const next = now ? `<p class="soft">${rich(`The picture shows the ${WHERE[now].toLowerCase()} corner. Keep {${cents[2]}} facing you and look at that corner on your cube.`)}</p>`
+      : !r.ok ? `<div class="problem"><h3>Check those corners again</h3><p>Turning a cube never leaves its corners like this, so one answer is probably wrong. Start with the front-right.</p></div>${r.fixable ? `<details><summary>They’re all right</summary><p>Then a corner has been twisted by hand or knocked round. It needs a one-off fix, holding the cube the same way:</p><ol>${r.fixable.steps.map(s => `<li>${s.text}</li>`).join('')}</ol><div class="stack"><button data-act="untwist">I’ve done that, carry on</button></div></details>` : ''}`
+      : up ? `<p>Then the corners are done. Turn the top until the sides match, and the cube is solved.</p><div class="stack"><button data-act="home" class="go">Solved it</button></div>`
+      : `<div class="stack">${S.partway > 1 ? '<button data-act="carryon" class="go">Carry on where I left off</button><button data-act="mine">Start again from the first turn</button><button data-act="clearmine">Clear these, it’s a different cube</button>' : '<button data-act="mine" class="go">Show me the turns</button>'}</div>`;
+    $('body').innerHTML = `${kick()}<h2>${rich(STAGES.ytwist.title)}</h2><ol><li>${rich(`Hold the cube with {Y} on top and {${cents[2]}} facing you.`)}</li><li>${rich('Check that the bottom two layers are done, and that all four sides of the {Y} cross match.')}</li><li>${rich('Tap where {Y} is on each top corner.')}</li></ol>
+      <div class="twist">${Cases.TOPS.map(row).join('')}</div>${next}
+      <details><summary>My lower layers are mixed up</summary><p>${S.partway > 1 ? 'That’s right if you’re part way through, so carry on where you left off. If you’ve lost your place, enter' : 'Then these corners aren’t enough to go on. Enter'} your cube, and I’ll show you a short way back.</p><div class="stack"><button data-act="new">Enter my cube</button></div></details>
+      <details><summary>The turns, if you’d rather do it yourself</summary><p>One round is ${C.parse(Cases.list('ytwist')[0].alg).slice(0, 4).map(glyph).join(' ')}. Look at the corner on top, at the front-right:</p><dl>${Cases.list('ytwist').map(c => `<div><dt>${rich(c.name)}</dt><dd>${rich(c.when)}</dd></div>`).join('')}</dl></details>
+      ${kindsButton}${snags('ytwist')}`;
+  }
+  // step through every turn on the cube those corners describe
+  function startMine(pos) {
+    const st = Cases.twisted(SIDES.map(cent), S.twist); learn.mine = true; learn.example = false; learn.item = learn.ret = null; dropThumbs();
+    Object.assign(S, { cube: st, start: st, scramble: null, route: learn.route, pos }); startPlay(true);
   }
   const asStep = c => ({ moves: C.parse(c.alg).map(m => ({ m, kind: 'alg' })), reps: c.reps });
   const SHORT = { U: 'Top ←', "U'": 'Top →', R: 'Right ↑', "R'": 'Right ↓', L: 'Left ↓', "L'": 'Left ↑', F: 'Front ↻', "F'": 'Front ↺', U2: 'Top twice', D: 'Bottom →', "D'": 'Bottom ←' };
@@ -539,13 +599,16 @@
 
   // ---------- events ----------
   const ACT = {
-    close: () => sheet.close(), home: () => { S.learnAt = null; homeView(); },
-    new: () => { S.auto = []; clash = null; S.cube = blank(S.unlocked ? [0, 1, 2, 3, 4, 5].map(f => (S.start || S.cube)[f * 9 + 4]) : undefined); S.cell = 0; problems = null; S.scramble = null; edit(0); },
+    close: () => sheet.close(), home: () => { S.learnAt = null; S.partway = 0; homeView(); },
+    mine: () => startMine(1), carryon: () => startMine(S.partway), clearmine: () => { S.twist = [null, null, null, null]; S.partway = 0; drawStage(); save(); },
+    untwist: () => { const c = SIDES.map(cent), s = C.check(Cases.twisted(c, S.twist), nameOf).fixable.state; S.twist = Cases.TOPS.map(n => C.at(s, n).indexOf(c[0])); S.partway = 0; drawStage(); save(); },
+    new: () => { S.auto = []; S.byHand = false; clash = false; S.cube = blank(S.unlocked ? [0, 1, 2, 3, 4, 5].map(f => (S.start || S.cube)[f * 9 + 4]) : undefined); S.cell = 0; problems = null; S.scramble = null; edit(0); },
     continue: () => edit(S.face), mycube: () => { edit(S.face); checkCube(); }, practise, start: () => { S.short = false; startPlay(); }, short: () => { S.short = true; startPlay(); },
-    guess: () => { S.auto = []; clash = null; S.cube = problems.guess.state; problems = null; checkCube(); }, resume: () => startPlay(true), restart: () => jump(0),
-    check: checkCube, nextface: () => setFace(S.face + 1),
-    blankface: () => { const f = FACE_ORDER[S.face]; for (let i = 0; i < 9; i++) if (i !== 4) S.cube[f * 9 + i] = null; S.auto = S.auto.filter(i => Math.floor(i / 9) !== f); workOut(); problems = null; setFace(S.face); },
-    fixed: () => { S.auto = []; S.cube = problems.fixable.state.slice(); problems = null; S.scramble = null; routes(S.cube); },
+    guess: () => { S.cube = problems.fix; checkCube(); }, undo: takeBack, again: () => { ties = null; drawEdit(); lookAt(); },
+    byhand: () => { S.auto.forEach(i => { S.cube[i] = null; }); S.auto = []; S.byHand = true; setFace(S.face, 0); }, resume: () => startPlay(true), restart: () => jump(0),
+    check: checkCube,
+    blankface: () => { const f = FACE_ORDER[S.face]; for (let i = 0; i < 9; i++) if (i !== 4) S.cube[f * 9 + i] = null; workOut(); problems = null; undo = []; setFace(S.face); },
+    fixed: () => settle(C.check(problems.near, nameOf).fixable.state),
     example: () => startExample(), wayback: wayBack,
     voice: () => { S.voice = !S.voice; toldTick = null; if (!S.voice) hush(); show(); },
     steps: stepsSheet, lost: lostSheet, kinds: kindsSheet, two: twoSheet, routes: () => routes(S.start),
@@ -554,7 +617,7 @@
       const front = S.start[22]; let st = tick().st;
       let spin = ['', 'y', "y'", 'y2'].find(s => { const x = C.applyAll(st, s); return x[22] === front && x[4] === S.start[4]; });
       if (spin === undefined) { st = ticks[stepStart(S.pos)].st; spin = ['', 'y', "y'", 'y2'].find(s => C.applyAll(st, s)[22] === front); }
-      S.auto = []; clash = null; S.cube = C.applyAll(st, spin || ''); S.scramble = null; problems = null; S.cell = 0; edit(0);
+      S.auto = []; clash = false; S.cube = C.applyAll(st, spin || ''); S.scramble = null; problems = null; S.cell = 0; edit(0);
     },
   };
   document.addEventListener('click', e => {
@@ -566,12 +629,13 @@
     else if (d.snag) { startExample(d.snag); $('body').scrollTop = 0; }
     else if (d.jump) goWay(+d.jump);
     else if (d.pick) { goWay(...d.pick.split(':').map(Number)); }
+    else if (d.twist) { const [i, k] = d.twist.split(':').map(Number), y = $('body').scrollTop; if (S.twist[i] !== k) S.partway = 0; S.twist[i] = k; drawStage(); $('body').scrollTop = y; save(); }
     else if (d.way) { startExample('', d.way); $('body').scrollTop = 0; }
     else if (d.stage !== undefined) jump(ticks.findIndex(t => t.si === +d.stage));
     else if (d.cell !== undefined) { S.cell = +d.cell; drawEdit(); }
     else if (d.face !== undefined) setFace(+d.face);
     else if (d.paint !== undefined) paint(+d.paint);
-    else if (d.show !== undefined) { const i = problems.problems[d.show].stickers[0]; setFace(FACE_ORDER.indexOf(Math.floor(i / 9)), i % 9); document.querySelector('.paint').scrollIntoView({ block: 'center' }); }
+    else if (d.tie) { const [i, c] = d.tie.split(':').map(Number); ties = ties.filter(s => s[i] === c); if (ties.length > 1) drawTies(); else settle(ties[0]); }
     else if (d.route) { S.route = d.route; const y = $('body').scrollTop; drawRoutes(); $('body').scrollTop = y; save(); }
     else if (d.set) { S[d.set] = d.v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); save(); }
   });
@@ -587,10 +651,16 @@
   $('scrub').oninput = e => jump(+e.target.value);
   $('behind').onclick = () => { if (back || view.moved) resetLook(); else { back = true; $('behind').textContent = 'Reset view'; view.look(CubeView.REST.yaw + Math.PI); } };
   $('back').onclick = () => {
-    if (learn?.ret) wayBack(); else if (learn && (learn.example || learn.item)) openLearn(learn.route, learn.si);
+    if (learn?.ret) wayBack(); else if (learn && (learn.example || learn.item || learn.mine)) openLearn(learn.route, learn.si);
     else if (S.view === 'play') routes(S.start); else if (S.view === 'route') edit(0); else homeView();
   };
   document.addEventListener('keydown', e => {
+    if (S.view === 'edit' && !ties && !sheet.open && !e.ctrlKey && !e.metaKey && !e.altKey) { // copy a side by typing: a letter for each colour, arrows to move
+      const c = COLOURS.findIndex(x => x.name[0].toLowerCase() === e.key.toLowerCase()), step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[e.key], shut = S.auto.includes(FACE_ORDER[S.face] * 9);
+      if (e.key === 'Enter' && !e.target.closest('button,summary,input')) { e.preventDefault(); $('body').querySelector('.stack .go')?.click(); } else if (c >= 0 && !shut && !e.repeat) { e.preventDefault(); paint(c); } else if (e.key === 'Backspace') { e.preventDefault(); takeBack(); }
+      else if (step && !e.target.matches('input')) { e.preventDefault(); let k = S.cell < 0 ? 0 : S.cell + step; if (k === 4 && !S.unlocked) k += step; if (k >= 0 && k < 9) { S.cell = k; drawEdit(); } }
+      return;
+    }
     if (!(S.view === 'play' || learn?.item) || sheet.open || e.target.matches('input')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); $('next').click(); } else if (e.key === 'ArrowLeft') { e.preventDefault(); backward(); } else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); play(); }
   });

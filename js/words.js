@@ -53,8 +53,8 @@
     },
     ytwist: {
       name: 'Finish', title: 'Twist the last corners', goal: 'Turn each corner until {Y} faces up. Then you’re done.',
-      look: 'Choose which side faces you and keep it there for the whole stage. Only the top layer moves between corners.',
-      snags: [['The bottom of the cube looks scrambled', 'It’s meant to. It sorts itself out once the last corner is done.'], ['A corner faces {Y} up part way through', 'Always finish the full four turns before moving on. That’s the most common slip.'], ['One single corner is left twisted at the end', 'That can’t happen by turning. The corner has been knocked round, so twist it back by hand.']],
+      look: 'Keep the same side facing you for the whole stage. Only the top layer moves between corners.',
+      snags: [['The bottom of the cube looks scrambled', 'It’s meant to. It sorts itself out once the last corner is done.'], ['{Y} comes up part way through a round', 'That’s a different corner passing through. Keep counting, and always finish all four turns of the round.'], ['I’ve lost count', 'Don’t guess. Enter your cube as it is now, and I’ll show you a short way back.'], ['One single corner is left twisted at the end', 'That can’t happen by turning. The corner has been knocked round, so twist it back by hand.']],
     },
     pairs: {
       name: 'Pairs', title: 'Slot in four pairs', goal: 'Join each {W} corner to its matching edge and put both in together.',

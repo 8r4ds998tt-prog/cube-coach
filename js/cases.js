@@ -22,6 +22,10 @@
     put(UC); if (id === 'yplace') ['UFL', 'UBL'].forEach(n => { const [u, f, r] = slot[n]; [g[u], g[f], g[r]] = [g[f], g[r], g[u]]; }); // two corners twisted: a real cube never has just one
     return g;
   }
+  // the whole cube at the start of Finish, from where each top corner's yellow is: 0 on top, 1 or 2 on the second or third side in its name, null if not said yet
+  function twisted(cent, twist) {
+    const s = C.solvedState(cent); UC.forEach((n, i) => { const cols = C.at(s, n); slot[n].forEach((k, j) => { s[k] = twist[i] == null ? null : cols[(j - twist[i] + 3) % 3]; }); }); return s;
+  }
   // how a stage really finishes on a particular cube: `end` is that cube afterwards, held here so its centres are where `cent` has them
   function after(id, end, cent) {
     const held = ['', 'y', 'y2', "y'"].map(h => applyAll(end, h)).find(s => s[C.centre('F')] === cent[2]), want = goal(id, cent);
@@ -35,7 +39,7 @@
     return s;
   }
 
-  const LINE = "F R U R' U' F'", ELL = "F U R U' R' F'", SUNE = "R U R' U R U2 R'", PLACE = "U R U' L' U R' U' L", RIGHT = "U R U' R' U' F' U F", LEFT = "U' L' U L U F U' F'", TWIST = "R' D' R D";
+  const LINE = "F R U R' U' F'", ELL = "F U R U' R' F'", SUNE = "R U R' U R U2 R'", PLACE = "U R U' L' U R' U' L", RIGHT = "U R U' R' U' F' U F", LEFT = "U' L' U L U F U' F'", TWIST = "D' R' D R";
   const times = n => Array(n).fill(TWIST).join(' ');
   const DOWN = 'Seen from underneath: that petal is now part of the cross';
   const AGAIN = 'Now it’s one of the other pictures';
@@ -174,20 +178,20 @@
         { name: 'No corner is in place', title: 'Which corner is in place?', first: 'Hold the cube any way round, with {Y} on top.', hold: 'After these eight turns, one corner is in place. Find it, then tap its colours above.', when: 'Hold the cube any way round and do the turns once. One corner will then be in place.', alg: PLACE, rest: `y ${PLACE} y'`, after: 'One corner is in place now' },
       ],
     },
-    ytwist: {
-      jumps: [['Faces right', 0], ['Faces you', 1]],
+    ytwist: { // this order of turns brings the corner’s yellow up on the very last one, so it never looks finished too soon
       steps: [
-        'Hold the cube so a corner that isn’t {Y} on top is at the front-right. Keep that same side facing you for the whole stage.',
-        'Do the four turns again and again until that corner’s {Y} faces up. It takes two goes or four.',
-        'Turn only the top to bring the next unfinished corner to the front-right, and do the same there.',
-        'The lower layers look scrambled on the way. They come right with the last corner.',
+        'Hold the cube with {Y} on top. Keep the same side facing you until the cube is solved.',
+        'Turn only the top, until a corner without {Y} on top is at the front-right.',
+        'One round is D′ R′ D R. If that corner’s {Y} faces you, do 2 rounds. If it faces right, do 4.',
+        'Do the same for the next corner. The lower layers look scrambled until the last one is done.',
+        'When all four corners have {Y} on top, turn the top until the sides match.',
       ],
-      until: 'The lower layers will look scrambled until the last corner is done. Always finish all four turns, even if {Y} comes up early.',
+      until: 'The lower layers will look scrambled until the last corner is done. Always finish all four turns of a round.',
       list: [
-        { name: 'Its {Y} faces right', title: '{Y} faces right', first: 'Look at the corner on top, at the front-right. Its {Y} sticker faces right, so do the four turns twice.', hold: 'Then turn only the top, to bring the next corner without {Y} on top to the front-right. Keep the same side facing you, even though the lower layers look scrambled.', when: 'Do the four turns twice.', alg: times(2), rest: `U ${times(4)} U'`, reps: 2, after: 'Bring the next corner round' },
-        { name: 'Its {Y} faces you', title: '{Y} faces you', first: 'Look at the corner on top, at the front-right. Its {Y} sticker faces you, so do the four turns four times.', hold: 'Then turn only the top, to bring the next corner without {Y} on top to the front-right. Keep the same side facing you, even though the lower layers look scrambled.', when: 'Do the four turns four times.', alg: times(4), rest: `U ${times(2)} U'`, reps: 4, after: 'Bring the next corner round' },
-        { name: 'That corner’s done, others aren’t', when: 'Turn only the top until the next unfinished corner is at the front-right. Don’t turn the whole cube.', alg: 'U', rest: `${times(4)} U'` , after: 'Now twist this one' },
-        { name: 'All four corners are done', when: 'Turn the top until the sides match.', alg: 'U', after: 'Solved' },
+        { name: 'Its {Y} faces you', when: 'Do 2 rounds.', alg: times(2), rest: `U ${times(4)} U'`, reps: 2 },
+        { name: 'Its {Y} faces right', when: 'Do 4 rounds.', alg: times(4), rest: `U ${times(2)} U'`, reps: 4 },
+        { name: 'It has {Y} on top, but others don’t', when: 'Turn only the top, to bring the next corner to the front-right.', alg: 'U', rest: `${times(4)} U'` },
+        { name: 'All four have {Y} on top', when: 'Turn the top until the sides match.', alg: 'U' },
       ],
     },
     pairs: {
@@ -278,5 +282,5 @@
   // what the cube looks like as a stage begins: the end of the one before, or a typical case where that shows more
   const BEFORE = { corners: 'cross', pairs: 'cross', middle: 'corners' }, TYPICAL = { cross: 1, ycross: 1, yedges: 0, yplace: 0, ytwist: 0, eo: 1, co: 0, cp: 0, ep: 0 };
   const begin = (id, cent) => (BEFORE[id] ? goal(BEFORE[id], cent) : id in TYPICAL ? start(id, list(id)[TYPICAL[id]], cent) : applyAll(C.solvedState(cent), "R U2 F' L D B2 R' F U L2 D' B R2 U'"));
-  root.Cases = { left, STAGE, steps, list, goal, after, start, begin };
+  root.Cases = { left, twisted, TOPS: UC, STAGE, steps, list, goal, after, start, begin };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

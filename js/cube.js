@@ -210,8 +210,52 @@
     return { state: out, sure, clash: false, where: [] };
   }
 
+  // Sides copied down any way up: find every real cube they can make. Only sides with all nine colours are used, and blank ones are worked out
+  // where they can be. `cubes` lists the answers, held the usual way; `near` the ones where every piece is real but turning can't reach it;
+  // `sure` is false if some way of fitting the sides together leaves squares that can't be worked out.
+  const QUARTER = [6, 3, 0, 7, 4, 1, 8, 5, 2], turned = (side, k) => { for (; k; k--) side = QUARTER.map(i => side[i]); return side; };
+  function fit(state) {
+    const cent = [0, 1, 2, 3, 4, 5].map(f => state[f * 9 + 4]), solved = solvedState(cent), out = { cubes: [], near: [], sure: true }, seen = new Set();
+    const side = f => state.slice(f * 9, f * 9 + 9), full = [0, 1, 2, 3, 4, 5].filter(f => side(f).every(c => c != null));
+    const homes = [...EDGES, ...CORNERS].map(n => ({ n, cols: at(solved, n) })), memo = new Map();
+    const real = (n, cols) => { // could a real piece show these colours here? blanks can be anything
+      const key = n + cols.join(); if (memo.has(key)) return memo.get(key);
+      const known = cols.filter(c => c != null), ok = new Set(known).size === known.length && homes.some(h => h.n.length === n.length && known.every(c => h.cols.includes(c)) && (cols.length === 2 || known.length < 2 || sameTurnPart(n, cols, h.n, h.cols)));
+      memo.set(key, ok); return ok;
+    };
+    const slots = homes.map(h => ({ n: h.n, last: Math.max(...slot[h.n].map(i => full.indexOf(Math.floor(i / 9)))) })), st = Array(54).fill(null); cent.forEach((c, f) => { st[f * 9 + 4] = c; });
+    const go = d => {
+      if (d === full.length) {
+        const whole = full.length === 6 ? { state: st.slice(), clash: false } : deduce(st); if (whole.clash) return;
+        if (whole.state.some(c => c == null)) { out.sure = false; return; }
+        const k = whole.state.join(); if (seen.has(k)) return; seen.add(k);
+        const r = check(whole.state, String); if (r.ok) out.cubes.push(whole.state); else if (r.fixable) out.near.push(whole.state); return;
+      }
+      const f = full[d], tried = new Set();
+      for (let k = 0; k < 4; k++) {
+        const t = turned(side(f), k), key = t.join(); if (tried.has(key)) continue; tried.add(key);
+        t.forEach((c, i) => { st[f * 9 + i] = c; }); if (slots.every(q => q.last !== d || real(q.n, at(st, q.n)))) go(d + 1);
+      }
+      for (let i = 0; i < 9; i++) if (i !== 4) st[f * 9 + i] = null;
+    };
+    go(0); return out;
+  }
+  // Nothing fits: which one or two squares, put right, would make a real cube? How many there are of each colour says what to try.
+  function slips(state) {
+    const n = [0, 1, 2, 3, 4, 5].map(c => state.filter(x => x === c).length), over = n.flatMap((x, c) => Array(Math.max(0, x - 9)).fill(c)), under = n.flatMap((x, c) => Array(Math.max(0, 9 - x)).fill(c)), hits = new Map();
+    const attempt = (...ch) => { const s = state.slice(); ch.forEach(([i, c]) => { s[i] = c; }); if (fit(s).cubes.length) hits.set(s.join(), { fix: s, stickers: ch.map(x => x[0]) }); }, of = c => state.map((x, i) => (x === c && i % 9 !== 4 ? i : -1)).filter(i => i >= 0);
+    if (over.length === 1) of(over[0]).forEach(i => attempt([i, under[0]]));
+    if (over.length === 2) for (const i of of(over[0])) for (const j of of(over[1])) if (i !== j) { attempt([i, under[0]], [j, under[1]]); if (under[0] !== under[1]) attempt([i, under[1]], [j, under[0]]); }
+    if (!over.length) for (let i = 0; i < 54 && hits.size < 6; i++) for (let j = i + 1; j < 54; j++) if (i % 9 !== 4 && j % 9 !== 4 && state[i] !== state[j]) attempt([i, state[j]], [j, state[i]]);
+    return [...hits.values()];
+  }
+  // the colours known so far run round this corner in the same order as on the real piece
+  function sameTurnPart(n1, c1, n2, c2) {
+    const a = CW[n1].map(k => c1[k]), b = CW[n2].map(k => c2[k]); return [0, 1, 2].some(s => a.every((c, i) => c == null || c === b[(i + s) % 3]));
+  }
+
   const WORD = { U: 'top', D: 'bottom', F: 'front', B: 'back', R: 'right', L: 'left' };
   const slotWords = n => [...n].map(c => WORD[c]).join('-');
 
-  root.Cube = { FACES, NORMAL, STICKERS, EDGES, CORNERS, slot, centre, at, move, apply, applyAll, parse, invert, invertAll, solvedState, isSolved, randomState, check, deduce, same, slotWords, rot };
+  root.Cube = { FACES, NORMAL, STICKERS, EDGES, CORNERS, slot, centre, at, move, apply, applyAll, parse, invert, invertAll, solvedState, isSolved, randomState, check, deduce, fit, slips, turned, same, slotWords, rot };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
