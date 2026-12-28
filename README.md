@@ -21,7 +21,7 @@ When there's an update, the app fetches it as it opens and reloads itself once. 
 ## Tests
 - `node tests/solver.test.js 5000` solves random and awkward cubes by every route and replays each result
 - `node tests/words.test.js` checks that the instructions match what the cube shows
-- `node tests/cases.test.js` checks every follow-along case looks the way it's described, that its turns work, and that each stage has its start and finish pictures
+- `node tests/cases.test.js` checks every follow-along case looks the way it's described, that its turns work, and that each stage has its start and finish pictures. It also follows the words to the letter from every cross position and every last-edge position
 - `node tests/lesson.test.js` checks every turn in the walkthrough is explained before it happens, and that the words match the cube
 - `node tests/fit.test.js` checks that a cube copied in with each side any way up is put together correctly, and that wrong squares are found
 - `node tests/rescue.test.js` checks the short way back for a cube that came apart during Finish

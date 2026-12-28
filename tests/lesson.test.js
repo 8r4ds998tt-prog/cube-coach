@@ -46,6 +46,22 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
         if (/into the gap/.test(b.say) && on.join() !== (way === 'right' ? 'UF,DFR' : 'UF,DFL')) fail('middle: wrong corner', b.say);
         if (/side by side/.test(b.say)) { const k = on[1], c = k && C.at(s, k), u = C.at(s, 'UF'); if (on[0] !== 'UF' || !['UFR', 'UFL'].includes(k) || c[0] !== u[0] || c[1] !== u[1] || x.moves.filter(m => m.kind === 'alg').length !== 8) fail('middle: not joined after four turns', b.say); }
       }
+      if (g.id === 'direct') { // where the edge is, which way it faces, and what it's beside
+        const p = x.focus[0], o = p[1], z = C.EDGES.find(k => C.same(C.at(s, k), p)), v = C.at(s, z), cen = f => s[C.centre(f)], nums = [...b.say.matchAll(/\{(\d)\}/g)].map(q => +q[1]), no = m => fail('direct: ' + m, b.say), hit = (r, k) => { if (!r.test(b.say)) return false; told['direct ' + k] = 1; return true; };
+        if (hit(/^It’s on top, and/, 'top') && !(z[0] === 'U' && cen('FRBL'['at the front|on the right|at the back|on the left'.split('|').findIndex(q => b.say.endsWith(q + '.'))]) === o)) no('wrong about the centre');
+        if (hit(/flipped\. /, 'flipped') && !(z[0] === 'D' && cen(z[1]) === o && v[0] === o)) no('not flipped'); if (hit(/^It’s on the bottom/, 'bottom') && !(z[0] === 'D' && cen(z[1]) === nums[0] && nums[0] !== o)) no('wrong about the bottom');
+        if (hit(/^It’s in the middle/, 'middle') && !(!/[UD]/.test(z) && (/already/.test(b.say) === (z[0] === 'F' && v[0] === 3)))) no('wrong about the middle row');
+        if (hit(/right above/, 'drop') && !(z === 'UF' && v[0] === 3 && cen('F') === o) || hit(/round the right side/, 'round') && !(z === 'UF' && v[1] === 3 && cen('F') === o)) no('not above its centre');
+        if (hit(/centre on your (right|left)/, 'beside')) { const f = /on your right/.test(b.say) ? 'R' : 'L'; if (z !== 'F' + f || v[0] !== 3 || (/so is/.test(b.say) ? cen(f) !== o : cen(f) === o || cen(f) !== nums[1])) no('wrong about the centre beside it'); }
+        if (hit(/^Half a turn of the front brings/, 'up') && z !== 'DF' || /on top now/.test(b.say) && z[0] !== 'U' || /^Look underneath/.test(b.say) && !(z[0] === 'D' && v[0] === 3 && cen(z[1]) === o)) no('not where it says');
+      }
+      if (g.id === 'ep' && x.moves.some(m => m.kind === 'alg')) { // corners first, then how to hold it
+        const T4 = ['UFR', 'UFL', 'UBL', 'UBR'], E4 = ['UF', 'UR', 'UB', 'UL'], inPlace = k => C.at(s, k).every((c, i) => c === s[C.centre(k[i])]), set = T4.every(inPlace), done = E4.filter(inPlace);
+        if (/already match|don’t match/.test(b.say) && /already/.test(b.say) !== set) fail('ep: wrong about the corners', b.say); if (b.at > 0 && b.m === undefined && !set) fail('ep: corners not lined up', b.say);
+        if (/^Look for a side/.test(b.say) && (/there is one/.test(b.say) ? done.length !== 1 : done.length)) fail('ep: wrong about a finished side', b.say);
+        if (/right way to hold/.test(b.say)) { told['ep hold'] = 1; if (C.at(s, 'UF')[1] !== s[C.centre('L')]) fail('ep: held wrongly', b.say); } if (/have to move round/.test(b.say) && done.join() !== 'UB') fail('ep: finished side is not at the back', b.say);
+        if (/cube is solved/.test(b.say) && !C.isSolved(s)) fail('ep: not solved', b.say);
+      }
       if (g.id === 'daisy' && /flipped/.test(b.say)) { const k = /on top already/.test(b.say) ? 'UF' : 'DF'; told['daisy ' + k] = 1; if (!C.same(C.at(s, k), x.focus[0]) || C.at(s, k)[1] !== 3 || C.at(C.apply(s, 'F2'), k === 'DF' ? 'UF' : 'DF')[1] !== 3) fail('daisy: not flipped', b.say); }
       if (g.id === 'corners' && !x.out && !x.reps) { // {W} facing up: what would go wrong, and where the corner is after each turn
         const p = x.focus[0], z = ['UFR', 'UFL', 'UBL', 'UBR', 'DFR'].find(k => C.same(C.at(s, k), p)), w = z && z[C.at(s, z).indexOf(3)], next = b.m === undefined ? null : C.apply(s, x.moves[b.m].m), z2 = next && ['UFR', 'UFL', 'UBL', 'UBR', 'DFR'].find(k => C.same(C.at(next, k), p));
@@ -74,6 +90,6 @@ for (const id in Words.STAGES) Words.STAGES[id].snags.forEach(([name, , seen], i
   shown++; if (n >= 600) fail('no example found', id + ': ' + name);
 });
 const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'); if (/cube-coach-(\d+)/.exec(read('sw.js'))[1] !== /VERSION = (\d+)/.exec(read('js/app.js'))[1]) fail('version numbers differ', 'sw.js and js/app.js');
-if (N >= 100 && Object.keys(told).length < 15) fail('some stuck-piece explanations never came up', Object.keys(told));
+if (N >= 100 && Object.keys(told).length < 24) fail('some stuck-piece explanations never came up', Object.keys(told));
 if (long.length > 135) fail('too long to read at a glance', long);
 console.log(bad ? why : `${beats} beats checked over ${N} cubes, longest ${long.length} letters, ${Object.keys(seen).length} instructions used, ${shown} exceptions shown`, bad ? `${bad} failures` : '0 failures'); process.exitCode = bad ? 1 : 0;

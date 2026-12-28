@@ -182,3 +182,6 @@ body[data-view=learn]:not(.doing) #transport{display:none}
 
 .twist{display:grid;gap:8px}.twist>div{display:grid;grid-template-columns:7.2em repeat(3,minmax(0,1fr));gap:6px;align-items:center;padding:6px;border-radius:14px}.twist>.on{background:color-mix(in srgb,var(--ink) 9%,transparent)}.twist strong{font-weight:700;padding-left:6px}.twist button{padding:8px 6px;min-height:46px;font-size:16px}.twist [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink)}
 .problem .go{background:var(--ink);color:var(--bg)}.problem button+button{margin-left:8px}
+/* after each turn the cube waits for you to copy it */
+.yours{display:block;margin-top:4px;font-style:normal;font-weight:800}#replay{position:absolute;left:calc(6px + var(--safe-l));bottom:100px;font-size:15px}
+@media(orientation:landscape) and (min-width:640px){#replay{left:12px;bottom:calc(134px + var(--safe-b))}}@media(orientation:landscape) and (max-height:480px){#replay{bottom:74px}}

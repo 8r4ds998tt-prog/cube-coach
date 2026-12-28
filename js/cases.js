@@ -87,19 +87,20 @@
     direct: {
       steps: [
         'Keep the {Y} centre on top. You’re building the cross underneath, round the {W} centre.',
-        'Find an edge with {W} on it and look at its other colour. Hold the centre of that other colour towards you.',
-        'If the edge is on top, turn the top until it’s above that centre.',
+        'Find an edge with {W} on it that still needs placing. If any are on top, start with one of those.',
+        'If it’s on top, look at its other colour. Turn the top until it’s above the centre of that colour, then hold that side facing you.',
+        'If it’s in the middle row, turn the whole cube until its {W} faces you. If it’s on the bottom, turn the whole cube until it’s at the front.',
         'Find the picture below that looks like yours, and do its turns. Then do the same for the other edges.',
       ],
       until: 'Do this for one edge at a time until the {W} cross is on the bottom and each side matches its centre.',
       list: [
         { name: 'On top, {W} facing up', when: 'It’s above its own centre with {W} up. Half a turn of the front takes it home.', alg: 'F2', only: ['DF'] },
         { name: 'On top, {W} facing you', when: 'It’s above its own centre but {W} faces you, so half a turn would land it flipped. Go round through the right side instead.', alg: "U' R' F R", only: ['DF'] },
-        { name: 'Middle right, its colour facing you', when: 'The sticker facing you matches the front centre and {W} is round on the right. One turn drops it home.', alg: 'F', only: ['DF'] },
-        { name: 'Middle left, its colour facing you', when: 'The sticker facing you matches the front centre and {W} is round on the left. One turn drops it home.', alg: "F'", only: ['DF'] },
-        { name: 'Middle right, {W} facing you', when: 'Lift it to the top, {W} side up. This leaves the edges you’ve finished where they are.', alg: "R U R'", rest: 'F2', only: ['DF'], after: AGAIN },
-        { name: 'Middle left, {W} facing you', when: 'Lift it to the top, {W} side up. This leaves the edges you’ve finished where they are.', alg: "L' U' L", rest: 'F2', only: ['DF'], after: AGAIN },
-        { name: 'On the bottom, but wrong', when: 'It’s flipped, or under the wrong centre. Turn that side twice to bring it up to the top, then start it again.', alg: 'F2', rest: "U' R' F R", only: ['DF'], after: AGAIN },
+        { name: 'Middle right, and it matches', when: '{W} faces you. The edge’s other colour is round on the right, and it matches the centre there. One turn drops it home.', alg: "R'", only: ['DR'] },
+        { name: 'Middle left, and it matches', when: '{W} faces you. The edge’s other colour is round on the left, and it matches the centre there. One turn drops it home.', alg: 'L', only: ['DL'] },
+        { name: 'Middle right, no match', when: '{W} faces you, but the edge’s other colour doesn’t match the centre on the right. Lift it to the top, {W} side up. This leaves the edges you’ve finished where they are.', alg: "R U R'", rest: 'F2', only: ['DF'], after: AGAIN },
+        { name: 'Middle left, no match', when: '{W} faces you, but the edge’s other colour doesn’t match the centre on the left. Lift it to the top, {W} side up. This leaves the edges you’ve finished where they are.', alg: "L' U' L", rest: 'F2', only: ['DF'], after: AGAIN },
+        { name: 'On the bottom, but wrong', when: 'It’s flipped, or under the wrong centre. Hold it at the front and turn the front twice. That brings it up to the top, so you can start it again.', alg: 'F2', rest: "U' R' F R", only: ['DF'], after: AGAIN },
       ],
     },
     corners: {
@@ -240,8 +241,8 @@
     ep: {
       steps: [
         'Turn the top until the corners match the sides.',
-        'Look for a side that’s completely finished, and hold it at the back.',
-        'Find the picture that looks like yours and do its turns.',
+        'Look for a side that’s completely finished. If there is one, hold it at the back.',
+        'Find the picture that looks like yours, hold the cube the way it says, and do its turns.',
       ],
       until: 'If you can’t tell which way three edges need to go, try either. If it’s the wrong one, do it again and you’re solved.',
       list: [...root.Solver.EPLL.map(([name, when, alg]) => ({ name, when, alg })), { name: 'Only the top needs turning', when: 'Turn the top until the sides match.', alg: 'U', after: 'Solved' }],
@@ -250,7 +251,7 @@
   // the same instructions for the walkthrough, where the turns are shown and there are no pictures to pick from
   const WALK = {
     daisy: [2, 'Bring it up next to the {Y} centre, {W} side up. If there’s a petal in the way, turn the top first.'],
-    direct: [3, 'Do the turns that drop it in under its own centre. Then do the same for the other edges.'],
+    direct: [4, 'Drop it in under its own centre. If it can’t go in yet, bring it up to the top and start it again.'],
     corners: [4, 'See which way its {W} sticker points, and do the turns for that. Then do the same for the other corners.'],
     middle: [3, 'Look at the edge’s top sticker. It matches the centre on your left or on your right, and that tells you which way to send it.'],
     ycross: [1, 'If all four are {Y}, this stage is done. If not, turn the top until the L or the line is the right way round.'],

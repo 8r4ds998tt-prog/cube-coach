@@ -10,7 +10,7 @@ const fullPair = (s, w) => C.same(at(s, 'UFR'), [W, 2, 1]) && at(s, 'UFR')['UFR'
 const SEES = { // start position of each case, in the order listed
   daisy: [wOn('FR', 'F'), wOn('FL', 'F'), wOn('DF', 'D'), wOn('DF', 'F'), wOn('UF', 'F')],
   cross: ['F', 'R', 'L', 'B'].map(f => s => UE.every(k => at(s, k)[0] === W) && new Set(UE.map(k => at(s, k)[1])).size === 4 && at(s, 'UF')[1] === s[C.centre(f)] && s[22] === 2), // a whole daisy, with the front petal belonging on that side
-  direct: [s => at(s, 'UF').join() === '3,2', s => at(s, 'UF').join() === '2,3', s => at(s, 'FR').join() === '2,3', s => at(s, 'FL').join() === '2,3', s => at(s, 'FR').join() === '3,2', s => at(s, 'FL').join() === '3,2', s => at(s, 'DF').join() === '2,3'],
+  direct: [s => at(s, 'UF').join() === '3,2', s => at(s, 'UF').join() === '2,3', s => at(s, 'FR').join() === '3,1' && s[C.centre('R')] === 1, s => at(s, 'FL').join() === '3,4' && s[C.centre('L')] === 4, s => at(s, 'FR').join() === '3,2', s => at(s, 'FL').join() === '3,2', s => at(s, 'DF').join() === '2,3'],
   corners: [s => fullPair(s, 'R'), s => fullPair(s, 'F'), s => fullPair(s, 'U'), s => at(s, 'DFR').includes(W) && !home(s, 'DFR')],
   middle: [s => at(s, 'UF').join() === '1,2', s => at(s, 'UF').join() === '4,2', s => at(s, 'FR').join() === '1,2'],
   ycross: [s => upE(s) === '', s => upE(s) === 'UB,UL', s => upE(s) === 'UR,UL'], eo: [s => upE(s) === '', s => upE(s) === 'UB,UL', s => upE(s) === 'UR,UL'],
@@ -18,7 +18,7 @@ const SEES = { // start position of each case, in the order listed
   yplace: [s => placed(s) === 'UFR', s => placed(s) === ''],
   ytwist: [s => at(s, 'UFR')[1] === Y, s => at(s, 'UFR')[2] === Y, s => at(s, 'UFR')[0] === Y && upC(s) !== UC.join(), s => upC(s) === UC.join()],
   co: [s => upC(s) === 'UFL', s => upC(s) === 'UBR', s => upC(s) === '', s => upC(s) === '', s => upC(s) === 'UBL,UBR', s => upC(s) === 'UFR,UFL', s => upC(s) === 'UFR,UBL'],
-  cp: [s => heads(s) === 'L', s => heads(s) === ''], ep: [s => side(s, 45) && !side(s, 18), s => side(s, 45) && !side(s, 18), s => ![18, 9, 45, 36].some(a => side(s, a)), s => ![18, 9, 45, 36].some(a => side(s, a)), s => C.isSolved(C.apply(s, 'U'))],
+  cp: [s => heads(s) === 'L', s => heads(s) === ''], ep: [...[1, 1, 0, 0].map((back, i) => s => all(s, UC) && home(s, 'UB') === !!back && !['UF', 'UR', 'UL'].some(k => home(s, k)) && (i < 2 || at(s, 'UF')[1] === s[C.centre(i === 2 ? 'B' : 'L')])), s => C.isSolved(C.apply(s, 'U'))],
 };
 // where a partial case should leave you: it must look like one of the other cases, or at least be ready for it
 const THEN = { 'direct 4': SEES.direct[0], 'direct 5': SEES.direct[0], 'direct 6': SEES.direct[1], 'corners 3': s => UC.some(k => at(s, k).includes(W)), 'middle 2': s => UE.some(k => C.same(at(s, k), [1, 2])),
@@ -168,4 +168,37 @@ for (const id of ['ycross', 'eo']) Cases.STAGE[id].jumps.forEach(([name, i]) => 
   console.log(pictures, 'after pictures match the real result');
   Cases.list('ytwist').slice(0, 2).forEach((x, i) => { const s = Cases.start('ytwist', x, cent); if (C.at(s, 'UFR')[i + 1] !== 0 || C.at(C.applyAll(s, x.alg), 'UFR')[0] !== 0 || C.parse(x.alg).length !== x.reps * 4) wrong('ytwist', x.name); });
   console.log('buttons for the later stages checked');
+}
+// Follow the words to the letter, from every position there is, holding the cube only the way they say.
+{
+  const wrong = (...m) => { console.log('following the words:', ...m); process.exitCode = 1; }, L = Cases.list('direct'), pics = new Set(); let tried = 0;
+  // straight to the cross: each edge from all 23 wrong places, whichever others are finished, held each way round to begin with
+  for (const own of DE) for (const n of C.EDGES) for (const flip of [0, 1]) for (let kept = 0; kept < 8; kept++) {
+    const others = DE.filter(d => d !== own).filter((_, i) => kept >> i & 1), o = C.solvedState()[C.centre(own[1])]; if (others.includes(n) || (n === own && !flip)) continue;
+    let s = C.solvedState().map((c, i) => (i % 9 === 4 ? c : null)); others.forEach(d => C.slot[d].forEach((i, j) => { s[i] = j ? C.solvedState()[i] : W; })); C.slot[n].forEach((i, j) => { s[i] = j === flip ? W : o; }); // where the edge is, and which way round
+    const is = (x, k) => C.same(at(x, k).filter(v => v != null), [W, o]) && at(x, k).length === 2, find = x => C.EDGES.find(k => is(x, k)); let goes = 0;
+    while (find(s) !== DE.find(d => s[C.centre(d[1])] === o) || at(s, find(s))[0] !== W) {
+      if (++goes > 3) { wrong('direct: still not in after three goes', n, flip); break; }
+      const k = find(s); let hit;
+      if (k[0] === 'U') { s = C.applyAll(s, T.find(t => { const x = C.applyAll(s, t); return x[C.centre(find(x)[1])] === o; })); s = C.applyAll(s, H.find(h => C.applyAll(s, h)[22] === o)); hit = at(s, 'UF')[0] === W ? 0 : 1; }
+      else if (k[0] === 'D') { s = C.applyAll(s, H.find(h => is(C.applyAll(s, h), 'DF'))); hit = 6; }
+      else { s = C.applyAll(s, H.find(h => { const x = C.applyAll(s, h), q = find(x); return x[C.slot[q][0]] === W && q[0] === 'F'; })); const right = is(s, 'FR'); hit = (s[C.centre(right ? 'R' : 'L')] === o ? 2 : 4) + (right ? 0 : 1); }
+      pics.add(hit); s = C.applyAll(s, L[hit].alg);
+      if (others.some(d => { const c = C.solvedState()[C.centre(d[1])], q = DE.find(z => s[C.centre(z[1])] === c); return at(s, q).join() !== [W, c].join(); })) { wrong('direct: disturbs a finished edge', n, flip, L[hit].name); break; }
+    }
+    tried++;
+  }
+  if (pics.size !== 7) wrong('direct: pictures never used', [...pics]); console.log(tried, 'cross positions followed to the letter');
+  // the last edges: line the corners up, hold a finished side at the back or do what the picture says, then do its turns once
+  const perms = []; (function go(a, l) { if (!l.length) perms.push(a); l.forEach((x, i) => go([...a, x], l.filter((_, j) => j !== i))); })([], [0, 1, 2, 3]);
+  const even = perms.filter(p => p.flatMap((x, i) => p.slice(i + 1).filter(y => y < x)).length % 2 === 0), E = Cases.list('ep'), S0 = C.solvedState(); let ok = 0;
+  for (const p of even) for (const t of T) for (const h of H) {
+    let s = S0.slice(); UE.forEach((k, i) => { s[C.slot[k][1]] = S0[C.slot[UE[p[i]]][1]]; }); s = C.applyAll(s, `${t} ${h}`);
+    s = C.applyAll(s, T.find(u => all(C.applyAll(s, u), UC))); if (C.isSolved(s)) { ok++; continue; }
+    const holds = H.map(x => C.applyAll(s, x)), done = UE.filter(k => home(s, k)).length, opp = at(s, 'UF')[1] === s[C.centre('B')];
+    const tries = done ? holds.filter(x => home(x, 'UB')).map(x => [x, at(x, 'UF')[1] === x[C.centre('R')] ? 0 : 1]) : opp ? holds.map(x => [x, 2]) : holds.filter(x => at(x, 'UF')[1] === x[C.centre('L')]).map(x => [x, 3]);
+    if (!tries.length) wrong('last edges: no way to hold it', p); for (const [x, i] of tries) if (!C.isSolved(C.applyAll(x, E[i].alg))) wrong('last edges: does not solve', p, E[i].name); ok++;
+  }
+  if (even.length !== 12 || ok !== 192) wrong('last edges tried', even.length, ok); else console.log(ok, 'last-edge positions followed to the letter');
+  for (let n = 0; n < 60; n++) for (const g of Solver.solve(C.randomState().state, 'direct').stages.slice(0, 1)) for (const x of g.steps) if (!L.some(c => c.alg === x.moves.filter(m => m.kind === 'alg').map(m => m.m).join(' '))) wrong('the example does turns that aren’t in any picture', x.title);
 }

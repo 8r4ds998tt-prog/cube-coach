@@ -18,8 +18,8 @@
     },
     direct: {
       name: 'Cross', title: 'Build the cross directly', goal: 'Put the four {W} edges round the {W} centre on the bottom, with the sides matching.',
-      look: 'Each {W} edge goes straight home, with no daisy in between. It takes fewer turns, but you have to picture where {W} will land.',
-      snags: [['An edge is in its home but flipped', 'It has to come out and go back in the other way round.', /right place but flipped/], ['An edge is on the bottom in the wrong place', 'Move it round without undoing the ones you’ve finished.', /on the bottom but in the wrong place/], ['A finished edge gets moved', 'That happens part way through some steps. It’s back in place by the last turn.']],
+      look: 'Each {W} edge goes straight home, with no daisy in between. There’s one stage less, but you have to picture where {W} will land.',
+      snags: [['An edge is under its own centre but flipped', 'Turn that side twice to bring it up to the top, then put it back in the right way round.', /right place but flipped/], ['An edge is on the bottom under the wrong centre', 'Turn that side twice to bring it up to the top, then take it to its own centre.', /on the bottom but in the wrong place/], ['An edge is in the middle row, but it doesn’t match the centre beside it', 'Three turns lift it to the top without moving the ones you’ve finished.', /not beside its own centre/], ['A finished edge gets moved', 'That happens part way through some steps. It’s back in place by the last turn.']],
     },
     corners: {
       name: 'Corners', title: 'Finish the {W} layer', goal: 'Put the four {W} corners in, so the whole bottom layer is done.',
@@ -112,7 +112,7 @@
   };
   const ROUTES = {
     daisy: { name: 'Daisy', short: 'The beginner way. Least to remember.', stages: ['daisy', 'cross', 'corners', 'middle', 'ycross', 'yedges', 'yplace', 'ytwist'], text: 'The one you may already know. Make a daisy, then a cross, then work up a layer at a time. Only a few sets of turns to remember.' },
-    direct: { name: 'Straight to the cross', short: 'The beginner way without the daisy.', stages: ['direct', 'corners', 'middle', 'ycross', 'yedges', 'yplace', 'ytwist'], text: 'The same method without the daisy. Fewer turns, but you need to picture where each {W} edge will land.' },
+    direct: { name: 'Straight to the cross', short: 'The beginner way without the daisy.', stages: ['direct', 'corners', 'middle', 'ycross', 'yedges', 'yplace', 'ytwist'], text: 'The same method without the daisy. One stage less and about as many turns, but you need to picture where each {W} edge will land.' },
     pairs: { name: 'Pairs', short: 'Faster, with more patterns to learn.', stages: ['direct', 'pairs', 'eo', 'co', 'cp', 'ep'], text: 'The next step up, and the start of how fast solvers do it. Corners and edges go in together, and there are more patterns to learn.' },
   };
   root.Words = { COLOURS, STAGES, PICTURES, TURN, ROUTES };

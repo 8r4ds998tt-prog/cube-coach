@@ -98,53 +98,29 @@
     }
   }
 
-  // shortest turn sequence that brings one white edge home and leaves finished ones in place
-  const CROSS_MOVES = ['U', 'R', 'F', 'L', 'D'].flatMap(f => [f, f + "'", f + '2']);
-  let TO = null;
-  function crossSearch(st, W, targets) {
-    if (!TO) TO = Object.fromEntries(CROSS_MOVES.map(m => { const t = new Uint8Array(54); move(m).from.forEach((from, i) => { t[from] = i; }); return [m, t]; }));
-    const all = [...EDGES_U, ...EDGES_M, ...EDGES_D];
-    const start = targets.map(n => { const w = where(st, all, [W, faceCol(st, n[1])]); return slot[w][at(st, w).indexOf(W)]; });
-    const goal = targets.map(n => slot[n][0]).join();
-    if (start.join() === goal) return [];
-    const seen = new Set([start.join()]); let front = [{ p: start, seq: [] }];
-    while (front.length) {
-      const next = [];
-      for (const x of front) for (const m of CROSS_MOVES) {
-        if (x.seq.length && x.seq[x.seq.length - 1][0] === m[0]) continue;
-        const p = x.p.map(i => TO[m][i]), k = p.join();
-        if (seen.has(k)) continue;
-        const seq = [...x.seq, m];
-        if (k === goal) return seq;
-        seen.add(k); next.push({ p, seq });
-      }
-      front = next;
-    }
-  }
+  // One edge at a time, using only the turns in the guide's pictures: from the top or the middle row it goes home, and one that can't
+  // yet is brought up to the top first. An edge on top is always dealt with before one is lifted out, so this can't go round in circles.
   function directCross(S) {
     S.stage('direct');
-    const { W } = S;
+    const { W } = S, whites = st => EDGES_U.filter(n => at(st, n).includes(W)).length;
     while (!crossDone(S.st)) {
-      const plans = [];
-      for (const spin of SPINS) {
-        const st = applyAll(S.st, spin);
-        if (home(st, 'DF')) continue;
-        const done = EDGES_D.filter(n => home(st, n));
-        const seq = crossSearch(st, W, [...done, 'DF']);
-        plans.push({ spin, seq, st, done, col: faceCol(st, 'F'), cost: seq.length + (spin ? 0.6 : 0) });
+      const plans = [], add = (cols, setup, alg, kind) => {
+        const st = applyAll(S.st, setup), end = applyAll(st, alg), lost = Math.max(0, whites(S.st) - whites(end) - (kind === 'home' ? 1 : 0)); // knocking another one off the top only makes more work
+        plans.push({ cols, setup, alg, kind, cost: parse(alg).length + setup.reduce((a, m) => a + (m[0] === 'y' ? 0.6 : 1), 0) + (kind === 'home' ? 0 : 10) + lost * 5 });
+      };
+      for (const d of EDGES_D) {
+        const o = faceCol(S.st, d[1]), cols = [W, o]; if (home(S.st, d)) continue;
+        const n = where(S.st, C.EDGES, cols), up = at(S.st, n)[0] === W;
+        for (const spin of SPINS) {
+          const st = applyAll(S.st, spin);
+          if (n[0] === 'U') { if (faceCol(st, 'F') === o) add(cols, [...list(TURNS.find(t => C.same(at(applyAll(st, t), 'UF'), cols))), ...list(spin)], up ? 'F2' : "U' R' F R", 'home'); }
+          else if (n[0] === 'D') { if (C.same(at(st, 'DF'), cols)) add(cols, list(spin), 'F2', n === d ? 'flipped' : 'wrong'); }
+          else for (const [k, f, drop, lift] of [['FR', 'R', "R'", "R U R'"], ['FL', 'L', 'L', "L' U' L"]]) if (at(st, k).join() === cols.join()) add(cols, list(spin), faceCol(st, f) === o ? drop : lift, faceCol(st, f) === o ? 'home' : 'lift');
+        }
       }
-      const p = min(plans, x => x.cost), cols = [W, p.col];
-      const n = where(p.st, C.EDGES, cols), wf = n[at(p.st, n).indexOf(W)], piece = `${c(W)}-${c(p.col)} edge`;
-      let text, special = false;
-      if (n === 'DF') { text = `The ${piece} is in the right place but flipped, so ${c(W)} faces you instead of down. Take it out, turn it round and put it back.`; special = true; }
-      else if (n[0] === 'D') { text = `The ${piece} is on the bottom but in the wrong place${wf === 'D' ? '' : ' and facing outwards'}. Move it round to sit under the ${c(p.col)} centre.`; special = true; }
-      else if (n[0] === 'U' && wf === 'U') text = `The ${piece} is on top with ${c(W)} facing up. Get its ${c(p.col)} side over the ${c(p.col)} centre, then swing it down.`;
-      else if (n[0] === 'U') { text = `The ${piece} is on top, but ${c(W)} faces sideways, so a half turn would land it flipped. Go through the middle row instead.`; special = true; }
-      else text = `The ${piece} is in the middle row. Line things up so one side turn drops it under the ${c(p.col)} centre with ${c(W)} facing down.`;
-      S.step({
-        title: `Place the ${c(p.col)} cross edge`, text, special, focus: [cols], pieces: `edge ${p.done.length + 1} of 4`,
-        note: p.done.length && p.seq.length > 2 ? 'If a finished edge moves out of place on the way, that’s fine. It’s back by the last turn.' : '',
-      }, [['setup', list(p.spin)], ['alg', p.seq]]);
+      const p = min(plans, x => x.cost), piece = `${c(W)}-${c(p.cols[1])} edge`, up = p.alg === 'F2';
+      const text = { flipped: `The ${piece} is in the right place but flipped. Bring it up to the top.`, wrong: `The ${piece} is on the bottom but in the wrong place. Bring it up to the top.`, lift: `The ${piece} is in the middle row but not beside its own centre. Lift it to the top.`, home: up ? `The ${piece} is on top with ${c(W)} facing up.` : p.alg.length < 3 ? `The ${piece} is in the middle row, beside its own centre.` : `The ${piece} is on top, but ${c(W)} faces sideways.` }[p.kind];
+      S.step({ title: `${p.kind === 'home' ? 'Place' : 'Bring up'} the ${c(p.cols[1])} cross edge`, text, out: p.kind !== 'home', special: p.kind !== 'home', focus: [p.cols], pieces: `edge ${EDGES_D.filter(n => home(S.st, n)).length + 1} of 4` }, [['setup', p.setup], ['alg', p.alg]]);
     }
   }
 
@@ -400,18 +376,16 @@
   const EPLL = [
     ['Three edges, anticlockwise', 'One side is completely finished. Hold it at the back. The other three edges move round one way.', "R U' R U R U R U' R' U' R2"],
     ['Three edges, clockwise', 'One side is completely finished. Hold it at the back. The other three edges move round the other way.', "R2 U R U R' U' R' U' R' U R'"],
-    ['Opposite edges swap', 'No side is finished, and each edge belongs on the opposite side. M is the slice between left and right.', 'M2 U M2 U2 M2 U M2'],
-    ['Neighbouring edges swap', 'No side is finished, and each edge belongs next door. M is the slice between left and right.', "M' U M2 U M2 U M' U2 M2"],
+    ['Opposite edges swap', 'No side is finished, and each edge belongs on the opposite side. Hold the cube any way round. M is the slice between left and right.', 'M2 U M2 U2 M2 U M2'],
+    ['Neighbouring edges swap', 'No side is finished, and each edge belongs next door. Hold the cube so the front edge’s colour matches the centre on your left. M is the slice between left and right.', "M' U M2 U M2 U M' U2 M2 U'"],
   ];
   function placeEdges(S) {
     S.stage('ep');
-    const nearly = st => TURNS.some(t => C.isSolved(applyAll(st, t)));
-    if (!nearly(S.st)) {
-      const hits = EPLL.flatMap(([title, text, alg]) => TURNS.filter(t => nearly(applyAll(S.st, `${t} ${alg}`))).map(t => ({ title, text, alg, t })));
-      const h = min(hits, x => parse(x.alg).length + (x.t ? 1 : 0));
-      S.step({ title: h.title, text: h.text, focus: S.topEdges() }, [['setup', list(h.t)], ['alg', h.alg]]);
-    }
-    finishTurn(S);
+    if (TURNS.some(t => C.isSolved(applyAll(S.st, t)))) return finishTurn(S);
+    // line the corners up first, then hold the cube the way the picture shows
+    const t = TURNS.find(x => CORN_U.every(n => home(applyAll(S.st, x), n))), hits = EPLL.flatMap(([title, text, alg]) => SPINS.filter(y => C.isSolved(applyAll(S.st, `${t} ${y} ${alg}`))).map(y => ({ title, text, alg, y })));
+    const h = min(hits, x => (x.y ? 1 : 0));
+    S.step({ title: h.title, text: h.text, focus: S.topEdges() }, [['setup', [...list(t), ...list(h.y)]], ['alg', h.alg]]);
   }
 
   // ---------- routes ----------
