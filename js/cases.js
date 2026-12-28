@@ -37,6 +37,12 @@
 
   const DOT = 'No edge has {Y} facing up. Hold the cube any way round.', LSHAPE = 'Turn the top until the two {Y} edges are at the back and the left.', ROW = 'Turn the top until the two {Y} edges run from left to right.';
 
+  // the two sides still to swap once the top has been turned so that the other two match
+  function left(s) {
+    for (const u of ['', 'U', 'U2', "U'"]) { const t = applyAll(s, u), off = UE.filter(n => C.at(t, n)[1] !== t[C.centre(n[1])]); if (off.length === 2) return off.map(n => t[C.centre(n[1])]); }
+    return [];
+  }
+
   const STAGE = {
     daisy: {
       steps: [
@@ -140,12 +146,12 @@
       steps: [
         'Turn the top a quarter at a time. Each time, count how many side stickers of the {Y} cross match the centres below them. Keep going until two or four match.',
         'If you can get all four to match, this stage is done.',
-        'If not, stop when two match. Turn the whole cube so they’re where the picture says, then do the turns.',
+        'If not, stop when two match. The other two are swapped. Tap your swapped colours below to see how to hold your cube and which turns to do.',
       ],
       until: 'You’re done when all four side stickers match.',
       list: [
-        { name: 'Two neighbours match', pick: true, title: 'Which two match?', first: c => `Hold the cube with {${c[2]}} facing you and {${c[1]}} on your right. That puts {${c[5]}} at the back.`, hold: 'Tap your two colours above, and the picture changes to match your cube. These eight turns swap the other two sides, so then all four match.', when: 'Hold the two that match at the back and the right.', alg: SUNE + ' U' },
-        { name: 'Two opposite each other match', title: 'Two opposite sides match', first: 'Hold the cube so one of the two sides that match faces you, and the other is at the back.', hold: 'After these seven turns, turn the top until two sides next to each other match. Then tap Next to each other.', when: 'Hold them at the front and back, and do the turns once.', alg: SUNE, rest: `y' ${SUNE} U y`, after: 'Turn the top until two neighbours match' },
+        { name: 'Two neighbours match', swapped: c => [c[2], c[4]], title: 'Which two are swapped?', first: c => `Hold the cube with {${c[2]}} facing you and {${c[1]}} on your right. That puts {${c[5]}} at the back.`, hold: 'These eight turns swap those two sides, and then all four match.', when: 'Hold the two that match at the back and the right.', alg: SUNE + ' U' },
+        { name: 'Two opposite each other match', swapped: c => [c[1], c[4]], title: 'Which two are swapped?', first: c => `Hold the cube with {${c[2]}} facing you. That puts {${c[5]}} at the back.`, hold: (c, s) => { const [a, b] = left(applyAll(s, SUNE)); return `This one takes two goes. After these seven turns, turn the top until two sides match. {${a}} and {${b}} are then the two left to swap, so tap those above.`; }, when: 'Hold them at the front and back, and do the turns once.', alg: SUNE, rest: `y' ${SUNE} U y`, after: 'Turn the top until two neighbours match' },
         { name: 'All four can match', when: 'Turn the top until they do. It might take more than the one turn shown.', alg: 'U' },
       ],
     },
@@ -264,5 +270,5 @@
   // what the cube looks like as a stage begins: the end of the one before, or a typical case where that shows more
   const BEFORE = { corners: 'cross', pairs: 'cross', middle: 'corners' }, TYPICAL = { cross: 1, ycross: 1, yedges: 0, yplace: 0, ytwist: 0, eo: 1, co: 0, cp: 0, ep: 0 };
   const begin = (id, cent) => (BEFORE[id] ? goal(BEFORE[id], cent) : id in TYPICAL ? start(id, list(id)[TYPICAL[id]], cent) : applyAll(C.solvedState(cent), "R U2 F' L D B2 R' F U L2 D' B R2 U'"));
-  root.Cases = { STAGE, steps, list, goal, start, begin };
+  root.Cases = { left, STAGE, steps, list, goal, start, begin };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -120,7 +120,17 @@ for (const id of ['ycross', 'eo']) Cases.STAGE[id].jumps.forEach(([name, i]) => 
     if (s[C.centre('F')] !== front || s[C.centre('R')] !== right || s[C.centre('B')] !== m1 || sides(s) !== 'UR,UB' || !C.same([m1, m2], [C.at(s, 'UR')[1], C.at(s, 'UB')[1]]) || sides(C.applyAll(s, near.alg)).split(',').length !== 4) wrong('yedges', k); seen.add([m1, m2].sort().join());
   }
   if (seen.size !== 4) wrong('some pairs of colours are missing');
-  { const s = Cases.start('yedges', opp, cent), a = C.applyAll(s, opp.alg); if (sides(s) !== 'UF,UB' || !['', 'U', 'U2', "U'"].some(u => ['UF,UR', 'UR,UB', 'UB,UL', 'UF,UL'].includes(sides(u ? C.applyAll(a, u) : a)))) wrong('yedges opposite', sides(s), sides(a)); }
+  const swaps = new Set(), off = s => ['UF', 'UR', 'UB', 'UL'].filter(k => C.at(s, k)[1] !== s[C.centre(k[1])]).map(k => s[C.centre(k[1])]);
+  for (const [x, turns] of [[near, 4], [opp, 2]]) for (let k = 0; k < turns; k++) { // all six swaps: the colours named, how to hold it, and what's left afterwards
+    const full = C.applyAll(C.solvedState(), Array(k).fill('y')), c = [0, 1, 2, 3, 4, 5].map(f => full[f * 9 + 4]), s = Cases.start('yedges', x, c), sw = x.swapped(c), said = [...x.first(c).matchAll(/\{(\d)\}/g)].map(q => +q[1]);
+    swaps.add([...sw].sort().join()); if (!C.same(off(s), sw) || said[0] !== s[C.centre('F')] || said[said.length - 1] !== s[C.centre('B')]) wrong('swap', k, sw, off(s));
+    const after = C.applyAll(s, x.alg);
+    if (x === near) { if (off(after).length) wrong('not all matching after the swap', k); continue; }
+    const named = [...x.hold(c, s).matchAll(/\{(\d)\}/g)].map(q => +q[1]), tops = ['', 'U', 'U2', "U'"].map(u => off(C.applyAll(after, u))).filter(l => l.length === 2); // turning the top until two match
+    if (tops.length !== 1 || !C.same(tops[0], named)) wrong('the two left to swap', k, tops, named);
+    if (![0, 1, 2, 3].some(r => C.same(near.swapped([0, 1, 2, 3, 4, 5].map(f => C.applyAll(C.solvedState(), Array(r).fill('y'))[f * 9 + 4])), named))) wrong('no button for the two left', k, named);
+  }
+  if (swaps.size !== 6) wrong('some swaps are missing', [...swaps]);
   const [one, none] = Cases.list('yplace'), s1 = Cases.start('yplace', one, cent), s0 = Cases.start('yplace', none, cent);
   if (placed(s1) !== 'UFR' || placed(s0) !== '' || placed(C.applyAll(s0, none.alg)).split(',').filter(Boolean).length !== 1) wrong('yplace', placed(s1), placed(s0));
   Cases.STAGE.ytwist.jumps.forEach(([name, i]) => { const x = Cases.list('ytwist')[i], s = Cases.start('ytwist', x, cent); if (C.at(s, 'UFR')[name === 'Faces you' ? 1 : 2] !== 0 || C.at(C.applyAll(s, x.alg), 'UFR')[0] !== 0 || C.parse(x.alg).length !== x.reps * 4) wrong('ytwist', name); });

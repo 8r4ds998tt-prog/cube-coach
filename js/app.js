@@ -1,6 +1,6 @@
 {
   const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id), q = s => document.querySelector(s);
-  const VERSION = 12; // the same number as in sw.js
+  const VERSION = 13; // the same number as in sw.js
   const KEY = 'cube-coach-1', FACE_ORDER = [2, 1, 5, 4, 0, 3]; // front, right, back, left, top, bottom
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private browsing: just don't remember */ } } };
 
@@ -387,7 +387,7 @@
     aim('duo', id, cents, undefined, ['Start', 'Finish']);
     const card = (c, i) => `<button class="case" data-case="${i}"><canvas data-thumb="${i}" aria-hidden="true"></canvas><span>${rich(c.name)}</span></button>`;
     const pics = K.show ? K.show.pics(cents) : [], list = Cases.list(id), groups = [...new Set(list.map(c => c.group))];
-    $('body').innerHTML = `${kick()}<h2>${rich(W.title)}</h2>${learn.si ? '' : `<h3>First, the three kinds of piece</h3>${kinds()}<h3>What to do</h3>`}<ol>${K.steps.map((x, i) => `<li>${rich(x)}${K.show?.step === i ? `<div class="cases${pics.length === 3 ? ' three' : ''}">${pics.map((p, k) => `<figure class="case"><canvas data-pic="${k}" aria-hidden="true"></canvas><figcaption>${rich(p.name)}</figcaption></figure>`).join('')}</div>` : ''}</li>`).join('')}</ol>${learn.si ? kindsButton : ''}
+    $('body').innerHTML = `${kick()}<h2>${rich(W.title)}</h2>${learn.si ? '' : `<h3>First, the three kinds of piece</h3>${kinds()}<h3>What to do</h3>`}<ol>${K.steps.map((x, i) => `<li>${rich(x)}${K.show?.step === i ? `<div class="cases${pics.length === 3 ? ' three' : ''}">${pics.map((p, k) => `<figure class="case"><canvas data-pic="${k}" aria-hidden="true"></canvas><figcaption>${rich(p.name)}</figcaption></figure>`).join('')}</div>` : ''}</li>`).join('')}</ol>${id === 'yedges' ? `<h3>Which two are swapped on your cube?</h3>${picks(K)}` : ''}${learn.si ? kindsButton : ''}
       ${id === 'middle' ? `${bothWays()}<div class="row">${wayButton('right', 'Example: going')}${wayButton('left', 'Example: going')}</div>` : '<div class="stack"><button data-act="example">Step through it on an example</button></div>'}
       <h3>Which of these do you see?</h3>${['cross', 'direct', 'corners', 'middle', 'pairs'].includes(id) ? '<p class="soft">The side colours in the pictures are only examples.</p>' : ''}
       ${groups.map(g => { const cards = `<div class="cases">${list.map((c, i) => (c.group === g ? card(c, i) : '')).join('')}</div>`; return g ? `<details><summary><span>${rich(g)}</span></summary>${cards}</details>` : cards; }).join('')}
@@ -409,11 +409,23 @@
     if (waysFor !== id) { waysFor = id; $('ways').innerHTML = l.map(([name, i]) => `<button data-jump="${i}">${name}</button>`).join(''); }
     $('ways').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!learn?.item && learn.item.i === +b.dataset.jump));
   }
+  // every pair of sides that can be swapped, naming the two that match as well; the one being shown is marked
+  function picks(K, now) {
+    const base = SIDES.map(cent), names = l => l.map(n => chip(n, true)).join(' and ');
+    return `<div class="picks">${K.jumps.flatMap(([, i]) => (i ? [0, 1] : [0, 1, 2, 3]).map(k => { const x = spun(base, k), sw = K.list[i].swapped(x); return `<button data-pick="${i}:${k}" aria-pressed="${i === now && k === (learn.picks?.[i] || 0)}"><strong>${names(sw)}</strong><small>${[1, 2, 4, 5].map(f => x[f]).filter(n => !sw.includes(n)).map((n, j) => (j ? nameOf(n) : cap(nameOf(n)))).join(' and ')} match</small></button>`; })).join('')}</div>`;
+  }
+  // if you were part way through a cube, start with the colours that are swapped on that one
+  function pickFrom(st) {
+    const l = Cases.STAGE.yedges.list, sw = Cases.left(st); learn.picks = {};
+    [[0, 4], [1, 2]].forEach(([i, n]) => { for (let k = 0; k < n; k++) if (C.same(l[i].swapped(spun(SIDES.map(cent), k)), sw)) learn.picks[i] = k; });
+  }
   function goWay(i) {
+    const was = S.view === 'play' ? tick().st : null;
     if (S.view === 'play') {
       const ret = { pos: S.pos, own: !learn }, id = sol.stages[tick().si].id;
       if (!learn) learn = { keep: { cube: S.cube, start: S.start, scramble: S.scramble, route: S.route, pos: S.pos, view: 'play' } };
       Object.assign(learn, { route: S.route, si: ROUTES[S.route].stages.indexOf(id), example: false, ret }); S.view = 'learn'; document.body.dataset.view = 'learn';
+      if (id === 'yedges') pickFrom(was);
     }
     openCase(i, Cases.list(caseStage())[i].first ? 0 : 1); // if the pattern has to be lined up first, start by saying how
   }
@@ -424,10 +436,11 @@
   }
   function openCase(i, pos = 0) {
     pause(); const id = ROUTES[learn.route].stages[learn.si], c = Cases.list(id)[i]; dropThumbs();
-    const cents = c.pick ? spun(SIDES.map(cent), learn.pick || 0) : SIDES.map(cent);
-    learn.item = { ...c, ...asStep(c), i }; ticks = []; let st = Cases.start(id, c, cents);
-    const goal = C.applyAll(st, [...C.parse(c.alg), ...C.parse(c.rest || '')]), glow = c.pick ? [{ piece: C.at(st, 'UR'), col: cents[1] }, { centre: cents[1] }] : (c.only || []).map(n => ({ piece: C.at(goal, n) })); // the pieces this picture is about
-    ticks.push({ kind: 'say', si: 0, step: learn.item, st, glow, say: c.first ? (c.pick ? c.first(cents) : c.first) : c.under ? 'Hold your cube like this. The piece to look for is lit up, underneath.' : glow.length ? 'Hold your cube like this. The piece to look for is lit up.' : 'Hold your cube like this.' });
+    const cents = c.swapped ? spun(SIDES.map(cent), learn.picks?.[i] || 0) : SIDES.map(cent);
+    let st = Cases.start(id, c, cents); const words = x => (typeof x === 'function' ? x(cents, st) : x);
+    learn.item = { ...c, ...asStep(c), i, first: words(c.first), hold: words(c.hold) }; ticks = [];
+    const goal = C.applyAll(st, [...C.parse(c.alg), ...C.parse(c.rest || '')]), glow = c.swapped ? ['UF', 'UR', 'UB', 'UL'].map(n => C.at(st, n)).filter(e => c.swapped(cents).includes(e[1])).map(e => ({ piece: e, col: e[1] })) : (c.only || []).map(n => ({ piece: C.at(goal, n) })); // the pieces this picture is about
+    ticks.push({ kind: 'say', si: 0, step: learn.item, st, glow, say: learn.item.first ? learn.item.first : c.under ? 'Hold your cube like this. The piece to look for is lit up, underneath.' : glow.length ? 'Hold your cube like this. The piece to look for is lit up.' : 'Hold your cube like this.' });
     learn.item.moves.forEach((m, mi) => { ticks.push({ kind: 'move', si: 0, mi, step: learn.item, m: m.m, st, glow, say: TURN[m.m] }); st = C.apply(st, m.m); });
     ticks.push({ kind: 'end', si: 0, st, glow }); S.pos = pos; lastStep = null; document.body.classList.add('doing'); show(); $('body').scrollTop = 0;
   }
@@ -437,7 +450,7 @@
     if (end) tellTick(t, rich(c.after || 'That’s the whole set of turns')); else sayTick(t);
     if (K.jumps?.some(j => j[1] === c.i)) {
       $('body').innerHTML = `<div class="head"><h2>${rich(c.title || K.jumps.find(j => j[1] === c.i)[0].replace(/^L$/, 'L shape'))}</h2>${voiceButton()}</div>
-        ${c.pick ? `<div class="picks">${[0, 1, 2, 3].map(k => { const x = spun(SIDES.map(cent), k); return `<button data-pick="${k}" aria-pressed="${k === (learn.pick || 0)}">${chip(x[5], true)} ${chip(x[1], true)}</button>`; }).join('')}</div>` : ''}${c.reps ? `<p class="soft">${S.pos && !end ? `Round ${Math.ceil(S.pos / 4)} of ${c.reps}` : `Do these four turns ${c.reps === 2 ? 'twice' : 'four times'}`}</p>` : ''}
+        ${c.swapped ? picks(K, c.i) : ''}${c.reps ? `<p class="soft">${S.pos && !end ? `Round ${Math.ceil(S.pos / 4)} of ${c.reps}` : `Do these four turns ${c.reps === 2 ? 'twice' : 'four times'}`}</p>` : ''}
         <div class="turns" style="--n:${c.reps ? 4 : Math.ceil(c.moves.length / 2)}">${(c.reps ? c.moves.slice(0, 4) : c.moves).map((m, j) => { const i = c.reps ? j + 4 * Math.min(c.reps - 1, Math.floor(Math.max(0, S.pos - 1) / 4)) : j; return `<button data-go="${i + 1}" class="${i + 1 < S.pos ? 'was' : i + 1 === S.pos ? 'is' : ''}" aria-label="${i + 1}, ${glyph(m.m)}. ${TURN[m.m]}"${i + 1 === S.pos ? ' aria-current="step"' : ''}><b>${glyph(m.m)}</b><span>${SHORT[m.m]}</span></button>`; }).join('')}</div>
         <p>${rich(c.hold)}</p>
         <div class="row">${learn.ret ? '<button data-act="wayback" class="go">Back to where I was</button>' : `<button data-learn="${learn.si}" class="${end ? 'go' : ''}">Look for the next one</button>${onward(false)}`}</div>`;
@@ -502,7 +515,7 @@
     else if (d.case !== undefined) openCase(+d.case);
     else if (d.snag) { startExample(d.snag); $('body').scrollTop = 0; }
     else if (d.jump) goWay(+d.jump);
-    else if (d.pick) { learn.pick = +d.pick; openCase(learn.item.i); }
+    else if (d.pick) { const [i, k] = d.pick.split(':').map(Number); (learn.picks ||= {})[i] = k; openCase(i); }
     else if (d.way) { startExample('', d.way); $('body').scrollTop = 0; }
     else if (d.stage !== undefined) jump(ticks.findIndex(t => t.si === +d.stage));
     else if (d.cell !== undefined) { S.cell = +d.cell; drawEdit(); }
