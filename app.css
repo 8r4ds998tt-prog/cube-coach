@@ -62,6 +62,9 @@ figcaption strong{display:block;font-size:17px}
 #body>*{flex:none}
 #body>p,#body li{max-width:62ch}
 
+/* the middle row's shortcuts, always on screen while you're on that stage */
+#ways{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 14px;border-top:1px solid var(--line)}#ways[hidden]{display:none}#ways button{min-height:48px;font-size:18px}#ways [aria-pressed=true]{background:var(--ink);color:var(--bg)}#ways:not([hidden])+#transport{border-top:0;padding-top:0}
+body[data-view=learn]:not(.doing) #ways{padding-bottom:calc(10px + var(--safe-b))}
 #transport{padding:4px 14px calc(12px + var(--safe-b));border-top:1px solid var(--line)}
 .scrub{display:block}
 #scrub{appearance:none;-webkit-appearance:none;width:100%;height:36px;margin:0;background:none;display:block;touch-action:none}
@@ -98,6 +101,8 @@ dl{margin:0 0 8px;display:grid;gap:10px}dt{font-weight:650}dd{margin:0;color:var
 .case{display:grid;grid-template-rows:auto 1fr;gap:6px;padding:8px 10px 12px;text-align:center;line-height:1.25;font-size:15px;align-items:center}
 .case canvas{width:100%;height:104px;color:var(--ink)}
 .cases.three{grid-template-columns:repeat(3,1fr)}.three .case{padding-inline:4px}.three small{display:block;font-weight:500;color:var(--soft);font-size:14px}
+.ways2{gap:8px;margin:0}.ways2 div{padding:10px 14px;border-radius:14px;background:var(--fill)}.ways2 .on{box-shadow:inset 0 0 0 2.5px var(--ink)}.ways2 dd{display:flex;flex-wrap:wrap;gap:2px 22px;color:var(--ink);font-weight:700;font-size:19px;word-spacing:.35em}
+.turns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.turns button{display:grid;place-content:center;justify-items:center;min-height:62px;padding:4px 2px;line-height:1.2}.turns b{font-size:22px;font-weight:800}.turns span{font-size:15px;font-weight:600;white-space:nowrap}.turns .was{opacity:.45}.turns .is{background:var(--ink);color:var(--bg)}
 details>.cases{padding-bottom:12px}li .cases{margin-top:8px}figure.case{margin:0;border-radius:14px;background:var(--fill);font-weight:600}.case figcaption{display:block}
 .way{display:grid;gap:1px;text-align:left;padding:9px 16px;line-height:1.25}.way strong{font-size:18px}.way small{font-size:14px;font-weight:500;color:var(--soft)}
 
@@ -143,14 +148,14 @@ dialog::backdrop{background:#0d0915a0}
 .steps button.here{background:var(--ink);color:var(--bg)}.steps small{flex:none;opacity:.7;font-size:14px}
 .moves{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}.moves b{font-size:19px}
 
-[data-view=home] #top>*,[data-view=home] #now,[data-view=home] #transport,[data-view=edit] #transport,[data-view=route] #transport,[data-view=edit] #rail,[data-view=route] #rail,[data-view=edit] #menu,[data-view=route] #menu,body:not([data-view=play]) #orbit,[data-aim=duo] #orbit,[data-aim=duo] #now,[data-view=home] #where,[data-view=edit] #where,[data-view=route] #where{display:none}
+[data-view=home] #top>*,[data-view=home] #now,[data-view=home] #transport,[data-view=edit] #transport,[data-view=route] #transport,[data-view=edit] #rail,[data-view=route] #rail,[data-view=edit] #menu,[data-view=route] #menu,body:not([data-view=play]):not([data-view=learn]) #ways,body:not([data-view=play]) #orbit,[data-aim=duo] #orbit,[data-aim=duo] #now,[data-view=home] #where,[data-view=edit] #where,[data-view=route] #where{display:none}
 body[data-view=learn]:not(.doing) #transport{display:none}
 [data-view=home] .app{grid-template-rows:minmax(150px,1fr) minmax(0,auto)}
 [data-view=learn]:not(.doing) .app{grid-template-rows:minmax(0,40fr) minmax(0,60fr)}
 [data-view=edit] .app{grid-template-rows:minmax(0,30fr) minmax(0,70fr)}
 [data-view=route] .app{grid-template-rows:minmax(0,32fr) minmax(0,68fr)}
 [data-view=edit] #now,[data-view=route] #now{min-height:0;padding-bottom:6px}#now span{text-align:center}
-@media(max-height:640px) and (max-width:819px){h2{font-size:22px}#body{padding-top:14px;gap:9px}#now{min-height:44px;padding-bottom:6px}}
+@media(max-height:640px) and (max-width:819px){#ways{padding-block:6px}#ways button{min-height:44px;font-size:16px}.keys button{min-height:48px;line-height:1.1}.keys .go{font-size:15px}.turns button{min-height:46px}.turns b{font-size:19px}.turns span{font-size:13px}h2{font-size:22px}#body{padding-top:14px;gap:9px}#now{min-height:44px;padding-bottom:6px}}
 @media(orientation:landscape) and (min-width:640px){
   .app,[data-view=home] .app,[data-view=learn]:not(.doing) .app,[data-view=edit] .app,[data-view=route] .app{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(340px,min(44%,480px))}
   .panel{border-radius:0;padding-top:var(--safe-t)}
@@ -161,10 +166,12 @@ body[data-view=learn]:not(.doing) #transport{display:none}
   #orbit{bottom:calc(134px + var(--safe-b));right:12px}
   dialog{margin:auto;border-radius:22px}
 }
-@media(min-width:700px) and (orientation:portrait){#body>*,#body>p{width:100%;max-width:620px;margin-inline:auto}#transport>*{max-width:620px;margin-inline:auto}#now{font-size:20px;min-height:76px}#now>b{font-size:48px}}
+@media(min-width:700px) and (orientation:portrait){#body>*,#body>p{width:100%;max-width:620px;margin-inline:auto}#transport>*{max-width:620px;margin-inline:auto}#ways{padding-inline:max(14px,calc(50% - 310px))}#now{font-size:20px;min-height:76px}#now>b{font-size:48px}}
 @media(min-width:700px) and (min-height:600px){h2{font-size:32px}[data-view=home] #body{justify-content:center}}
 @media(orientation:landscape) and (max-height:480px){#now{min-height:44px;padding-bottom:8px}#now>b{font-size:32px}#orbit{bottom:74px}#transport{padding-block:0 8px}.keys button{min-height:46px}#body{padding-block:14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(orientation:portrait) and (max-height:720px){[data-view=learn]:not(.doing) .app,[data-aim=duo] .app{grid-template-rows:minmax(0,50fr) minmax(0,50fr)}[data-aim=duo] figcaption{font-size:14px;line-height:1.2}figcaption strong{font-size:15px}[data-aim=duo] #pics{padding-bottom:10px}#where{font-size:15px;padding-bottom:2px}}
 @media(orientation:portrait){[data-view=play] .app,.doing .app{grid-template-rows:minmax(0,50fr) minmax(0,50fr)}}
 @media(orientation:landscape) and (max-height:480px){[data-view=play] #now,.doing #now{min-height:70px;font-size:16px}}
+/* on a small phone, make room to see all eight turns at once */
+@media(orientation:portrait) and (max-height:720px){.doing .app:has(.turns){grid-template-rows:minmax(0,42fr) minmax(0,58fr)}#body:has(.turns){padding-top:10px;gap:8px}.turns button{min-height:50px}}

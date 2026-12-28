@@ -39,6 +39,13 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
         const e = ['UF', 'UR', 'UB', 'UL'].map(k => C.at(s, k)).find(e => C.same(e, b.glow[0].piece)), nums = [...b.say.matchAll(/\{(\d)\}/g)].map(q => +q[1]), skip = /skip it/.test(b.say); told['middle ' + (skip ? 'skip' : 'use')] = 1;
         if (!e || (skip ? !(e[/on top/.test(b.say) ? 0 : 1] === s[4]) : e.includes(s[4]) || nums.join() !== e.join() || !C.same(e, x.focus[0]))) fail('middle: wrong about which edge to use', b.say);
       }
+      if (g.id === 'middle' && !x.out && b.at === 3 && b.m === undefined) { // which way it goes, and what each half of the turns does
+        const e = x.focus[0], way = (/goes to the (right|left)/.exec(b.say) || /front-(right|left)/.exec(b.say) || [])[1], on = ['UF', 'FR', 'FL', 'DFR', 'DFL', 'UFR', 'UFL'].filter(k => b.glow.some(q => q.piece && C.same(q.piece, C.at(s, k))));
+        if (/goes to the/.test(b.say)) told['middle to the ' + way] = 1;
+        if (/goes to the/.test(b.say) && s[C.centre(way === 'right' ? 'R' : 'L')] !== e[0]) fail('middle: wrong way', b.say);
+        if (/into the gap/.test(b.say) && on.join() !== (way === 'right' ? 'UF,DFR' : 'UF,DFL')) fail('middle: wrong corner', b.say);
+        if (/side by side/.test(b.say)) { const k = on[1], c = k && C.at(s, k), u = C.at(s, 'UF'); if (on[0] !== 'UF' || !['UFR', 'UFL'].includes(k) || c[0] !== u[0] || c[1] !== u[1] || x.moves.filter(m => m.kind === 'alg').length !== 8) fail('middle: not joined after four turns', b.say); }
+      }
       if (g.id === 'corners' && !x.out) {
         const p = x.focus[0], up = ['UFR', 'UFL', 'UBL', 'UBR'].find(k => C.same(C.at(s, k), p)), held = C.same([3, s[22], s[13]], p);
         if (/you’re holding the cube the right way/.test(b.say) && !held) fail('corners: not held the right way', b.say);
@@ -53,6 +60,6 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
   if (!C.isSolved(st)) fail('not solved', route);
 }
 const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'); if (/cube-coach-(\d+)/.exec(read('sw.js'))[1] !== /VERSION = (\d+)/.exec(read('js/app.js'))[1]) fail('version numbers differ', 'sw.js and js/app.js');
-if (N >= 100 && Object.keys(told).length < 10) fail('some stuck-piece explanations never came up', Object.keys(told));
+if (N >= 100 && Object.keys(told).length < 12) fail('some stuck-piece explanations never came up', Object.keys(told));
 if (long.length > 135) fail('too long to read at a glance', long);
 console.log(bad ? why : `${beats} beats checked over ${N} cubes, longest ${long.length} letters, ${Object.keys(seen).length} instructions used`, bad ? `${bad} failures` : '0 failures'); process.exitCode = bad ? 1 : 0;

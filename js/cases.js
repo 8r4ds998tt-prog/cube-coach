@@ -113,8 +113,8 @@
       ],
       until: 'Do this for all four edges, until the bottom two layers are done.',
       list: [
-        { name: 'Top colour is on your right', when: 'The edge’s top sticker matches the centre on your right.', alg: RIGHT, only: ['FR'] },
-        { name: 'Top colour is on your left', when: 'The edge’s top sticker matches the centre on your left.', alg: LEFT, only: ['FL'] },
+        { name: 'Top colour is on your right', way: 'right', when: 'The edge’s top sticker matches the centre on your right.', alg: RIGHT, only: ['FR'] },
+        { name: 'Top colour is on your left', way: 'left', when: 'The edge’s top sticker matches the centre on your left.', alg: LEFT, only: ['FL'] },
         { name: 'Stuck in the middle row', stuck: true, when: 'Every edge on top has {Y}, but one in the middle row is flipped or in the wrong place. Hold it at the front-right and bring it up to the top.', alg: RIGHT, rest: 'U2 ' + RIGHT, only: ['FR'], after: AGAIN },
       ],
     },

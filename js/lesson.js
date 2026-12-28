@@ -90,8 +90,13 @@
         say(`This edge has ${c(u)} on top and ${c(f)} on the side. Neither of them is {Y}, so use this one.`, 0, g);
         say(`The colour on its side is ${c(f)}, so it has to go above the ${c(f)} centre.`, 2, [P(piece, f), K(f)]);
         setup.forEach(m => go(m, isY(m) ? `Turn the whole cube so ${c(f)} faces you.` : 'Turn the top until the two match.', 2, [P(piece, f), K(f)]));
-        say(`The colour on top is ${c(u)}. The ${c(u)} centre is on your ${dir}, so these eight turns take the edge to the ${dir}.`, 3, [P(piece, u), K(u)]);
-        each(3, g); say(k < 4 ? `The edge is in. ${left(4 - k)}` : 'The middle row is full, so the bottom two layers are done.', 4, g);
+        say(`The colour on top is ${c(u)}. The ${c(u)} centre is on your ${dir}, so this edge goes to the ${dir}.`, 3, [P(piece, u), K(u)]);
+        const under = P(at(ready, dir === 'right' ? 'DFR' : 'DFL')), both = [...g, under]; // the eight turns lift out this corner, join it to the edge, and put the two back together
+        say(`It has to go into the gap at the front-${dir}, just above this corner.`, 3, both);
+        say('The first four turns lift that corner out and join it to the edge. The {W} layer looks broken, but only for a moment.', 3, both);
+        turns.slice(0, 4).forEach(m => go(m, TURN[m.m], 3, both));
+        say('The corner and the edge are side by side, and their colours match. The last four turns drop them in together.', 3, both);
+        turns.slice(4).forEach(m => go(m, TURN[m.m], 3, both)); say(k < 4 ? `The edge is in. ${left(4 - k)}` : 'The middle row is full, so the bottom two layers are done.', 4, g);
       }
     } else if (id === 'ycross' || id === 'eo') {
       const lit = st => UE.filter(n => at(st, n)[0] === Y).map(n => P(at(st, n), Y)), n = lit(st0).length, last = id === 'eo' ? 1 : 2, z = lit(end), row = st => at(st, 'UF')[0] === at(st, 'UB')[0], shape = row(st0) ? 'line' : 'L';
