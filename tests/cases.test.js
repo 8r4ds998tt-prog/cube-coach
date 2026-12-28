@@ -30,7 +30,7 @@ for (const id of Object.keys(Cases.STAGE)) {
   if (id !== 'pairs' && L.length !== SEES[id].length) fail(id, 'has', L.length, 'cases');
   if (new Set(L.map(c => key(Cases.start(id, c, cent)))).size !== L.length) fail(id, 'two cases share a picture');
   L.forEach((c, i) => {
-    n++; const s = Cases.start(id, c, cent), end = C.applyAll(s, c.alg), goal = Cases.goal(id, cent, c.only), full = C.applyAll(C.solvedState(), C.invertAll([...C.parse(c.alg), ...C.parse(c.rest || '')])), tag = `${id} ${i} (${c.name})`;
+    n++; const s = Cases.start(id, c, cent), end = C.applyAll(s, c.alg), goal = Cases.goal(id, cent, c.only, c.corner), full = C.applyAll(C.solvedState(), C.invertAll([...C.parse(c.alg), ...C.parse(c.rest || '')])), tag = `${id} ${i} (${c.name})`;
     if (id !== 'pairs' && !SEES[id][i](s)) fail(tag, 'picture does not match the words');
     if (id === 'ytwist' && false) return;
     if (id === 'cross') { if (!home(end, 'DF') || end[31] !== W || UE.filter(k => at(end, k)[0] === W).length !== 3) fail(tag, 'does not land one petal'); }
@@ -133,6 +133,14 @@ for (const id of ['ycross', 'eo']) Cases.STAGE[id].jumps.forEach(([name, i]) => 
   if (swaps.size !== 6) wrong('some swaps are missing', [...swaps]);
   const [one, none] = Cases.list('yplace'), s1 = Cases.start('yplace', one, cent), s0 = Cases.start('yplace', none, cent);
   if (placed(s1) !== 'UFR' || placed(s0) !== '' || placed(C.applyAll(s0, none.alg)).split(',').filter(Boolean).length !== 1) wrong('yplace', placed(s1), placed(s0));
+  const corners = new Set();
+  for (let k = 0; k < 4; k++) { // whichever corner is in place: how to hold it, that it isn't twisted or moved, and that one or two goes finish it
+    const full = C.applyAll(C.solvedState(), Array(k).fill('y')), c = [0, 1, 2, 3, 4, 5].map(f => full[f * 9 + 4]), s = Cases.start('yplace', one, c), [front, right] = [...one.first(c).matchAll(/\{(\d)\}/g)].map(q => +q[1]), a = C.applyAll(s, one.alg);
+    corners.add([...one.corner(c)].sort().join());
+    if (s[C.centre('F')] !== front || s[C.centre('R')] !== right || !C.same(one.corner(c), [front, right]) || placed(s) !== 'UFR' || C.at(s, 'UFR')[0] !== 0 || !C.same(C.at(s, 'UFR'), C.at(a, 'UFR')) || placed(a).split(',').length !== 4 || sides(a) !== 'UF,UR,UB,UL') wrong('corner', k, front, right, placed(s), placed(a));
+    if (!C.isSolved(globalThis.Solver.solve(s, 'daisy').stages.flatMap(g => g.steps).flatMap(x => x.moves).reduce((q, v) => C.apply(q, v.m), s))) wrong('corner picture is not a real cube', k);
+  }
+  if (corners.size !== 4) wrong('some corners are missing');
   Cases.STAGE.ytwist.jumps.forEach(([name, i]) => { const x = Cases.list('ytwist')[i], s = Cases.start('ytwist', x, cent); if (C.at(s, 'UFR')[name === 'Faces you' ? 1 : 2] !== 0 || C.at(C.applyAll(s, x.alg), 'UFR')[0] !== 0 || C.parse(x.alg).length !== x.reps * 4) wrong('ytwist', name); });
   console.log('buttons for the later stages checked');
 }

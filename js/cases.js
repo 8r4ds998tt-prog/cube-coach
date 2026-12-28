@@ -7,7 +7,7 @@
 
   // what the cube looks like when a stage is finished; null stickers are ones that don't matter yet.
   // `only` limits the stage's own pieces to the ones a case is about.
-  function goal(id, cent, only) {
+  function goal(id, cent, only, square) {
     const cube = C.solvedState(cent), g = C.STICKERS.map(s => (s.i === 4 ? cent[s.f] : null)), keep = l => (only ? only : l);
     const put = l => l.forEach(n => slot[n].forEach(i => { g[i] = cube[i]; })), top = l => l.forEach(n => { g[slot[n][0]] = cent[0]; });
     if (id === 'daisy') { keep(UE).forEach(n => { g[slot[n][0]] = cent[3]; }); return g; }
@@ -19,13 +19,13 @@
     if (id === 'co') { top([...UE, ...UC]); return g; }
     if (id === 'cp') { top(UE); put(UC); return g; }
     put(UE); if (id === 'yedges') return g;
-    put(UC); if (id === 'yplace') { const [u, f, r] = slot.UFR; [g[u], g[f], g[r]] = [g[f], g[r], g[u]]; }
+    put(UC); if (id === 'yplace') (square ? ['UFL', 'UBL'] : ['UFR']).forEach(n => { const [u, f, r] = slot[n]; [g[u], g[f], g[r]] = [g[f], g[r], g[u]]; }); // `square` leaves the front-right corner untwisted
     return g;
   }
   // `petals` adds the rest of the daisy to a picture: which side colour the petal in each place has.
   function start(id, c, cent) {
     const seq = [...parse(c.alg), ...parse(c.rest || '')], bare = C.STICKERS.map(s => (s.i === 4 ? s.f : null)), turned = applyAll(bare, seq);
-    const s = applyAll(goal(id, cent.map((_, f) => cent[turned[f * 9 + 4]]), c.only), invertAll(seq));
+    const s = applyAll(goal(id, cent.map((_, f) => cent[turned[f * 9 + 4]]), c.only, c.corner), invertAll(seq));
     for (const n in c.petals || {}) { s[slot[n][0]] = cent[3]; s[slot[n][1]] = cent[c.petals[n]]; }
     return s;
   }
@@ -160,13 +160,13 @@
       steps: [
         'Don’t turn the top on its own in this stage, or the sides you’ve just matched will move.',
         'Compare each top corner’s three colours with the three sides it touches. If they’re the same colours, it’s in place, even if it’s twisted.',
-        'If all four are in place, this stage is done. If one is, hold it at the front-right. If none are, hold the cube any way round.',
+        'If all four are in place, this stage is done. If not, tap what your cube shows below, to see how to hold it and which turns to do.',
         'Do the turns, then check again. It can take more than one go.',
       ],
       until: 'If it isn’t right after one go, keep the good corner at the front-right and do exactly the same again.',
       list: [
-        { name: 'One corner is in place', title: 'One corner is in place', first: 'Turn the whole cube until the corner that’s in place is on top, at the front-right.', hold: 'A corner is in place if it has the same three colours as the sides it touches, even if it’s twisted. If all four aren’t in place after these turns, do exactly the same again.', when: 'Hold the good corner at the front-right. The other three move round.', alg: PLACE },
-        { name: 'No corner is in place', title: 'No corner is in place', first: 'Hold the cube any way round, with {Y} on top.', hold: 'After these eight turns, one corner is in place. Find it, then tap One in place.', when: 'Hold the cube any way round and do the turns once. One corner will then be in place.', alg: PLACE, rest: `y ${PLACE} y'`, after: 'One corner is in place now' },
+        { name: 'One corner is in place', corner: c => [c[2], c[1]], title: 'Which corner is in place?', first: c => `Hold the cube with {${c[2]}} facing you and {${c[1]}} on your right. That corner is then on top, at the front-right.`, hold: 'That corner stays put while the other three move round. The turns are the same whether it’s twisted or not. If all four aren’t in place afterwards, hold the cube the same way and do these turns again.', when: 'Hold the good corner at the front-right. The other three move round.', alg: PLACE },
+        { name: 'No corner is in place', title: 'Which corner is in place?', first: 'Hold the cube any way round, with {Y} on top.', hold: 'After these eight turns, one corner is in place. Find it, then tap its colours above.', when: 'Hold the cube any way round and do the turns once. One corner will then be in place.', alg: PLACE, rest: `y ${PLACE} y'`, after: 'One corner is in place now' },
       ],
     },
     ytwist: {
@@ -252,6 +252,8 @@
     cp: [2, 'If not, hold the matching side on the left and do the turns. If no side matches, hold the cube any way round.'],
     ep: [2, 'Do the turns that move the last edges round.'],
   };
+  WALK.yedges = [2, 'If not, stop when two match. The other two are swapped. Hold the cube as the picture shows, then do the turns.'];
+  WALK.yplace = [2, 'If all four are in place, this stage is done. If one is, hold it at the front-right. If none are, hold the cube any way round.'];
   const steps = (id, walking) => STAGE[id].steps.map((t, i) => (walking && WALK[id] && WALK[id][0] === i ? WALK[id][1] : t));
   const GROUP = { right: 'Corner on top, {W} facing right', front: 'Corner on top, {W} facing you', up: 'Corner on top, {W} facing up', corner: 'Corner already in the slot', edge: 'Edge already in the slot', both: 'Both in the slot, but wrong' };
   const AT = { UF: 'front', UR: 'right', UB: 'back', UL: 'left' }, FACE = { U: 'up', D: 'down', F: 'you', R: 'right' };

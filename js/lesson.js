@@ -122,7 +122,7 @@
     } else if (id === 'yplace') {
       const good = st => UC.filter(n => same(at(st, n), [...n].map(f => col(st, f)))), a = good(st0)[0], z = good(end).length;
       if (first) say('From here on, don’t turn the top on its own, or the sides you’ve matched will move.', 0);
-      say(a ? 'This corner has the same three colours as the sides it touches. It’s in place, even if it’s twisted.' : 'No corner has the same three colours as the sides it touches, so none are in place yet.', 1, a ? [P(at(st0, a)), ...[...a].map(f => K(col(st0, f)))] : UC.map(n => P(at(st0, n))));
+      say(a ? 'On this cube, one corner has the same three colours as the sides it touches. It’s in place, even if it’s twisted.' : 'On this cube, no corner has the same three colours as the sides it touches, so none are in place yet.', 1, a ? [P(at(st0, a)), ...[...a].map(f => K(col(st0, f)))] : UC.map(n => P(at(st0, n))));
       const g = a ? [P(at(st0, a))] : [];
       setup.forEach(m => go(m, 'Turn the whole cube so that corner is at the front-right.', 2, g));
       say(a ? 'Keep it at the front-right. These eight turns move the other three corners round.' : 'Hold the cube any way round and do these eight turns.', a ? 3 : 2, g); each(3, g);
