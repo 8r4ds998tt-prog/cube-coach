@@ -136,19 +136,21 @@
       ],
     },
     yedges: {
+      jumps: [['Next to each other', 0], ['Opposite', 1]],
       steps: [
-        'Turn the top slowly. Count how many side stickers of the {Y} cross match the centres below them.',
+        'Turn the top a quarter at a time. Each time, count how many side stickers of the {Y} cross match the centres below them. Keep going until two or four match.',
         'If you can get all four to match, this stage is done.',
         'If not, stop when two match. Turn the whole cube so they’re where the picture says, then do the turns.',
       ],
       until: 'You’re done when all four side stickers match.',
       list: [
-        { name: 'Two neighbours match', when: 'Hold the two that match at the back and the right.', alg: SUNE + ' U' },
-        { name: 'Two opposite each other match', when: 'Hold them at the front and back, and do the turns once.', alg: SUNE, rest: `y' ${SUNE} U y`, after: 'Turn the top until two neighbours match' },
+        { name: 'Two neighbours match', pick: true, title: 'Which two match?', first: c => `Hold the cube with {${c[2]}} facing you and {${c[1]}} on your right. That puts {${c[5]}} at the back.`, hold: 'Tap your two colours above, and the picture changes to match your cube. These eight turns swap the other two sides, so then all four match.', when: 'Hold the two that match at the back and the right.', alg: SUNE + ' U' },
+        { name: 'Two opposite each other match', title: 'Two opposite sides match', first: 'Hold the cube so one of the two sides that match faces you, and the other is at the back.', hold: 'After these seven turns, turn the top until two sides next to each other match. Then tap Next to each other.', when: 'Hold them at the front and back, and do the turns once.', alg: SUNE, rest: `y' ${SUNE} U y`, after: 'Turn the top until two neighbours match' },
         { name: 'All four can match', when: 'Turn the top until they do. It might take more than the one turn shown.', alg: 'U' },
       ],
     },
     yplace: {
+      jumps: [['One in place', 0], ['None in place', 1]],
       steps: [
         'Don’t turn the top on its own in this stage, or the sides you’ve just matched will move.',
         'Compare each top corner’s three colours with the three sides it touches. If they’re the same colours, it’s in place, even if it’s twisted.',
@@ -157,11 +159,12 @@
       ],
       until: 'If it isn’t right after one go, keep the good corner at the front-right and do exactly the same again.',
       list: [
-        { name: 'One corner is in place', when: 'Hold the good corner at the front-right. The other three move round.', alg: PLACE },
-        { name: 'No corner is in place', when: 'Hold the cube any way round and do the turns once. One corner will then be in place.', alg: PLACE, rest: `y ${PLACE} y'`, after: 'One corner is in place now' },
+        { name: 'One corner is in place', title: 'One corner is in place', first: 'Turn the whole cube until the corner that’s in place is on top, at the front-right.', hold: 'A corner is in place if it has the same three colours as the sides it touches, even if it’s twisted. If all four aren’t in place after these turns, do exactly the same again.', when: 'Hold the good corner at the front-right. The other three move round.', alg: PLACE },
+        { name: 'No corner is in place', title: 'No corner is in place', first: 'Hold the cube any way round, with {Y} on top.', hold: 'After these eight turns, one corner is in place. Find it, then tap One in place.', when: 'Hold the cube any way round and do the turns once. One corner will then be in place.', alg: PLACE, rest: `y ${PLACE} y'`, after: 'One corner is in place now' },
       ],
     },
     ytwist: {
+      jumps: [['Faces right', 0], ['Faces you', 1]],
       steps: [
         'Hold the cube so a corner that isn’t {Y} on top is at the front-right. Keep that same side facing you for the whole stage.',
         'Do the four turns again and again until that corner’s {Y} faces up. It takes two goes or four.',
@@ -170,8 +173,8 @@
       ],
       until: 'The lower layers will look scrambled until the last corner is done. Always finish all four turns, even if {Y} comes up early.',
       list: [
-        { name: 'Its {Y} faces right', when: 'Do the four turns twice.', alg: times(2), rest: `U ${times(4)} U'`, reps: 2, after: 'Bring the next corner round' },
-        { name: 'Its {Y} faces you', when: 'Do the four turns four times.', alg: times(4), rest: `U ${times(2)} U'`, reps: 4, after: 'Bring the next corner round' },
+        { name: 'Its {Y} faces right', title: '{Y} faces right', first: 'Look at the corner on top, at the front-right. Its {Y} sticker faces right, so do the four turns twice.', hold: 'Then turn only the top, to bring the next corner without {Y} on top to the front-right. Keep the same side facing you, even though the lower layers look scrambled.', when: 'Do the four turns twice.', alg: times(2), rest: `U ${times(4)} U'`, reps: 2, after: 'Bring the next corner round' },
+        { name: 'Its {Y} faces you', title: '{Y} faces you', first: 'Look at the corner on top, at the front-right. Its {Y} sticker faces you, so do the four turns four times.', hold: 'Then turn only the top, to bring the next corner without {Y} on top to the front-right. Keep the same side facing you, even though the lower layers look scrambled.', when: 'Do the four turns four times.', alg: times(4), rest: `U ${times(2)} U'`, reps: 4, after: 'Bring the next corner round' },
         { name: 'That corner’s done, others aren’t', when: 'Turn only the top until the next unfinished corner is at the front-right. Don’t turn the whole cube.', alg: 'U', rest: `${times(4)} U'` , after: 'Now twist this one' },
         { name: 'All four corners are done', when: 'Turn the top until the sides match.', alg: 'U', after: 'Solved' },
       ],

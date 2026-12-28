@@ -111,3 +111,18 @@ for (const id of ['ycross', 'eo']) Cases.STAGE[id].jumps.forEach(([name, i]) => 
   const next = after.length === 4 ? 'cross' : after.length !== 2 ? '?' : after.join().replace(/U/g, '').match(/^(F,B|R,L)$/) ? 'Line' : 'L', want = /cross/.test(c.hold) ? 'cross' : /tap Line/.test(c.hold) ? 'Line' : 'L';
   if (now !== { Dot: '', L: 'UB,UL', Line: 'UR,UL' }[name] || next !== want) { console.log('jump button wrong:', id, name, now, next, want); process.exitCode = 1; } else console.log(id, name, 'gives', next);
 });
+// the same for the stages after it: how to hold the cube, whichever two colours match, and what the turns do
+{
+  const wrong = (...m) => { console.log('jump button wrong:', ...m); process.exitCode = 1; }, sides = s => ['UF', 'UR', 'UB', 'UL'].filter(k => C.at(s, k)[1] === s[C.centre(k[1])]).join(), placed = s => UC.filter(k => C.same(C.at(s, k), [...k].map(f => s[C.centre(f)]))).join();
+  const [near, opp] = Cases.list('yedges'), seen = new Set();
+  for (let k = 0; k < 4; k++) {
+    const full = C.applyAll(C.solvedState(), Array(k).fill('y')), c = [0, 1, 2, 3, 4, 5].map(f => full[f * 9 + 4]), s = Cases.start('yedges', near, c), [front, right, m1] = [...near.first(c).matchAll(/\{(\d)\}/g)].map(q => +q[1]), m2 = right;
+    if (s[C.centre('F')] !== front || s[C.centre('R')] !== right || s[C.centre('B')] !== m1 || sides(s) !== 'UR,UB' || !C.same([m1, m2], [C.at(s, 'UR')[1], C.at(s, 'UB')[1]]) || sides(C.applyAll(s, near.alg)).split(',').length !== 4) wrong('yedges', k); seen.add([m1, m2].sort().join());
+  }
+  if (seen.size !== 4) wrong('some pairs of colours are missing');
+  { const s = Cases.start('yedges', opp, cent), a = C.applyAll(s, opp.alg); if (sides(s) !== 'UF,UB' || !['', 'U', 'U2', "U'"].some(u => ['UF,UR', 'UR,UB', 'UB,UL', 'UF,UL'].includes(sides(u ? C.applyAll(a, u) : a)))) wrong('yedges opposite', sides(s), sides(a)); }
+  const [one, none] = Cases.list('yplace'), s1 = Cases.start('yplace', one, cent), s0 = Cases.start('yplace', none, cent);
+  if (placed(s1) !== 'UFR' || placed(s0) !== '' || placed(C.applyAll(s0, none.alg)).split(',').filter(Boolean).length !== 1) wrong('yplace', placed(s1), placed(s0));
+  Cases.STAGE.ytwist.jumps.forEach(([name, i]) => { const x = Cases.list('ytwist')[i], s = Cases.start('ytwist', x, cent); if (C.at(s, 'UFR')[name === 'Faces you' ? 1 : 2] !== 0 || C.at(C.applyAll(s, x.alg), 'UFR')[0] !== 0 || C.parse(x.alg).length !== x.reps * 4) wrong('ytwist', name); });
+  console.log('buttons for the later stages checked');
+}

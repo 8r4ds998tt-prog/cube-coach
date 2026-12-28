@@ -1,6 +1,6 @@
 {
   const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id), q = s => document.querySelector(s);
-  const VERSION = 11; // the same number as in sw.js
+  const VERSION = 12; // the same number as in sw.js
   const KEY = 'cube-coach-1', FACE_ORDER = [2, 1, 5, 4, 0, 3]; // front, right, back, left, top, bottom
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private browsing: just don't remember */ } } };
 
@@ -398,7 +398,8 @@
     document.querySelectorAll('[data-thumb]').forEach(cv => { const c = list[cv.dataset.thumb]; thumbs.push(new CubeView(cv, COLOURS, { state: Cases.start(id, c, [0, 1, 2, 3, 4, 5].map(cent)), yaw: frontYaw(asStep(c)), pitch: c.under ? -0.5 : CubeView.REST.pitch, shadow: false, letters: S.letters, scale: 1.1 })); });
   }
   const asStep = c => ({ moves: C.parse(c.alg).map(m => ({ m, kind: 'alg' })), reps: c.reps });
-  const SHORT = { U: 'Top ←', "U'": 'Top →', R: 'Right ↑', "R'": 'Right ↓', L: 'Left ↓', "L'": 'Left ↑', F: 'Front ↻', "F'": 'Front ↺' };
+  const SHORT = { U: 'Top ←', "U'": 'Top →', R: 'Right ↑', "R'": 'Right ↓', L: 'Left ↓', "L'": 'Left ↑', F: 'Front ↻', "F'": 'Front ↺', U2: 'Top twice', D: 'Bottom →', "D'": 'Bottom ←' };
+  const spun = (cents, k) => centresOf(C.applyAll(C.solvedState(cents), Array(k).fill('y'))); // the same colours with the whole cube turned k times
   // Some stages keep buttons on screen for the turns you need again and again (`jumps` in cases.js). Each opens that set of
   // turns, and learn.ret remembers where you were: a step in an example, or in your own solve.
   let waysFor = '';
@@ -423,9 +424,10 @@
   }
   function openCase(i, pos = 0) {
     pause(); const id = ROUTES[learn.route].stages[learn.si], c = Cases.list(id)[i]; dropThumbs();
-    learn.item = { ...c, ...asStep(c), i }; ticks = []; let st = Cases.start(id, c, SIDES.map(cent));
-    const goal = C.applyAll(st, [...C.parse(c.alg), ...C.parse(c.rest || '')]), glow = (c.only || []).map(n => ({ piece: C.at(goal, n) })); // the pieces this picture is about
-    ticks.push({ kind: 'say', si: 0, step: learn.item, st, glow, say: c.first ? c.first : c.under ? 'Hold your cube like this. The piece to look for is lit up, underneath.' : glow.length ? 'Hold your cube like this. The piece to look for is lit up.' : 'Hold your cube like this.' });
+    const cents = c.pick ? spun(SIDES.map(cent), learn.pick || 0) : SIDES.map(cent);
+    learn.item = { ...c, ...asStep(c), i }; ticks = []; let st = Cases.start(id, c, cents);
+    const goal = C.applyAll(st, [...C.parse(c.alg), ...C.parse(c.rest || '')]), glow = c.pick ? [{ piece: C.at(st, 'UR'), col: cents[1] }, { centre: cents[1] }] : (c.only || []).map(n => ({ piece: C.at(goal, n) })); // the pieces this picture is about
+    ticks.push({ kind: 'say', si: 0, step: learn.item, st, glow, say: c.first ? (c.pick ? c.first(cents) : c.first) : c.under ? 'Hold your cube like this. The piece to look for is lit up, underneath.' : glow.length ? 'Hold your cube like this. The piece to look for is lit up.' : 'Hold your cube like this.' });
     learn.item.moves.forEach((m, mi) => { ticks.push({ kind: 'move', si: 0, mi, step: learn.item, m: m.m, st, glow, say: TURN[m.m] }); st = C.apply(st, m.m); });
     ticks.push({ kind: 'end', si: 0, st, glow }); S.pos = pos; lastStep = null; document.body.classList.add('doing'); show(); $('body').scrollTop = 0;
   }
@@ -434,8 +436,9 @@
     drawLearnRail(); drawTransport(t); $('scrub').setAttribute('aria-valuetext', `Step ${S.pos + 1} of ${ticks.length}`); $('next').textContent = end ? 'Done' : t.kind === 'say' ? 'Next' : 'Show the turn';
     if (end) tellTick(t, rich(c.after || 'That’s the whole set of turns')); else sayTick(t);
     if (K.jumps?.some(j => j[1] === c.i)) {
-      $('body').innerHTML = `<div class="head"><h2>${K.jumps.find(j => j[1] === c.i)[0].replace(/^L$/, 'L shape')}</h2>${voiceButton()}</div>
-        <div class="turns" style="--n:${c.moves.length / 2}">${c.moves.map((m, i) => `<button data-go="${i + 1}" class="${i + 1 < S.pos ? 'was' : i + 1 === S.pos ? 'is' : ''}" aria-label="${i + 1}, ${glyph(m.m)}. ${TURN[m.m]}"${i + 1 === S.pos ? ' aria-current="step"' : ''}><b>${glyph(m.m)}</b><span>${SHORT[m.m]}</span></button>`).join('')}</div>
+      $('body').innerHTML = `<div class="head"><h2>${rich(c.title || K.jumps.find(j => j[1] === c.i)[0].replace(/^L$/, 'L shape'))}</h2>${voiceButton()}</div>
+        ${c.pick ? `<div class="picks">${[0, 1, 2, 3].map(k => { const x = spun(SIDES.map(cent), k); return `<button data-pick="${k}" aria-pressed="${k === (learn.pick || 0)}">${chip(x[5], true)} ${chip(x[1], true)}</button>`; }).join('')}</div>` : ''}${c.reps ? `<p class="soft">${S.pos && !end ? `Round ${Math.ceil(S.pos / 4)} of ${c.reps}` : `Do these four turns ${c.reps === 2 ? 'twice' : 'four times'}`}</p>` : ''}
+        <div class="turns" style="--n:${c.reps ? 4 : Math.ceil(c.moves.length / 2)}">${(c.reps ? c.moves.slice(0, 4) : c.moves).map((m, j) => { const i = c.reps ? j + 4 * Math.min(c.reps - 1, Math.floor(Math.max(0, S.pos - 1) / 4)) : j; return `<button data-go="${i + 1}" class="${i + 1 < S.pos ? 'was' : i + 1 === S.pos ? 'is' : ''}" aria-label="${i + 1}, ${glyph(m.m)}. ${TURN[m.m]}"${i + 1 === S.pos ? ' aria-current="step"' : ''}><b>${glyph(m.m)}</b><span>${SHORT[m.m]}</span></button>`; }).join('')}</div>
         <p>${rich(c.hold)}</p>
         <div class="row">${learn.ret ? '<button data-act="wayback" class="go">Back to where I was</button>' : `<button data-learn="${learn.si}" class="${end ? 'go' : ''}">Look for the next one</button>${onward(false)}`}</div>`;
       const on = q('.turns .is'), b = $('body'); if (on) { const low = on.offsetTop + on.offsetHeight - b.offsetTop, top = on.offsetTop - b.offsetTop; if (low > b.scrollTop + b.clientHeight - 8) b.scrollTop = low - b.clientHeight + 8; else if (top < b.scrollTop) b.scrollTop = top - 8; }
@@ -499,6 +502,7 @@
     else if (d.case !== undefined) openCase(+d.case);
     else if (d.snag) { startExample(d.snag); $('body').scrollTop = 0; }
     else if (d.jump) goWay(+d.jump);
+    else if (d.pick) { learn.pick = +d.pick; openCase(learn.item.i); }
     else if (d.way) { startExample('', d.way); $('body').scrollTop = 0; }
     else if (d.stage !== undefined) jump(ticks.findIndex(t => t.si === +d.stage));
     else if (d.cell !== undefined) { S.cell = +d.cell; drawEdit(); }

@@ -116,8 +116,8 @@
       const ok = st => UE.filter(n => home(st, n)).flatMap(n => [P(at(st, n), at(st, n)[1]), K(at(st, n)[1])]), us = setup.filter(m => !isY(m)).length, all = !turns.length, opp = !all && !!x.special;
       say(first ? 'Look at the side stickers of the {Y} cross. Each one has to match the centre below it.' : 'Look at the side stickers of the cross again.', 0, UE.map(n => P(at(st0, n), at(st0, n)[1])));
       setup.filter(m => !isY(m)).forEach(m => go(m, all ? 'Turn the top until all four match.' : opp ? 'Turn the top until two match. Here, only two opposite each other can.' : 'Turn the top until two neighbours match.', all ? 1 : 0, ok(states[us])));
-      if (!all) say(opp ? 'These two match, but they’re opposite each other. Do the turns once from here.' : 'These two match, and they’re next to each other.', 2, ok(states[us]));
-      setup.filter(isY).forEach(m => go(m, 'Turn the whole cube so the two that match are at the back and the right.', 2, ok(states[us])));
+      if (!all) say(opp ? 'These two match, but they’re opposite each other. Do the turns once from here.' : `The ${ok(states[us]).filter(q => q.centre !== undefined).map(q => c(q.centre)).join(' and ')} sides match, and they’re next to each other.`, 2, ok(states[us]));
+      setup.filter(isY).forEach(m => go(m, 'Turn the whole cube so {F} faces you. The two that match are then at the back and the right.', 2, ok(states[us])));
       each(2, []); say(UE.every(n => home(end, n)) ? 'All four sides match now.' : 'Now two neighbours can match, so do it once more.', all ? 1 : 2, ok(end));
     } else if (id === 'yplace') {
       const good = st => UC.filter(n => same(at(st, n), [...n].map(f => col(st, f)))), a = good(st0)[0], z = good(end).length;
