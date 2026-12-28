@@ -53,10 +53,38 @@
     $('capB').innerHTML = duo ? `<strong>${heads[1]}</strong> ${rich(PICTURES[id][1])}` : 'Goal';
   }
   // the bar along the top: every stage by name where there's room, otherwise just the one you're on
+  let railOf = '';
   function drawRail(ids, at, attr, width) {
-    $('rail').innerHTML = ids.map((id, i) => `<button data-${attr}="${i}" class="${i === at ? 'on' : ''}" aria-label="Go to stage ${i + 1}, ${STAGES[id].name}"${i === at ? ' aria-current="step"' : ''}><i style="--w:${width(i)}%"></i><span>${STAGES[id].name}</span></button>`).join('');
-    $('where').textContent = `Stage ${at + 1} of ${ids.length}: ${STAGES[ids[at]].name}`;
+    if (railOf === attr + ids) $('rail').querySelectorAll('button').forEach((b, i) => { b.className = i === at ? 'on' : ''; b.firstChild.style.setProperty('--w', `${width(i)}%`); if (i === at) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); // the same stages: let the bars slide
+    else $('rail').innerHTML = ids.map((id, i) => `<button data-${attr}="${i}" class="${i === at ? 'on' : ''}" aria-label="Go to stage ${i + 1}, ${STAGES[id].name}"${i === at ? ' aria-current="step"' : ''}><i style="--w:${width(i)}%"></i><span>${STAGES[id].name}</span></button>`).join('');
+    railOf = attr + ids; $('where').textContent = `Stage ${at + 1} of ${ids.length}: ${STAGES[ids[at]].name}`;
   }
+
+  // ---------- moving smoothly from one screen to the next ----------
+  // Every screen fills #body in one go, so watch for that. The new panel fades in, and the cube, the goal picture and Noodle glide from where they were.
+  // Nothing waits for any of it: the new screen is already there and working underneath.
+  const moving = () => !CubeView.calm.matches && !document.hidden, GLIDE = { duration: 420, easing: 'cubic-bezier(.3,.7,.2,1)' }, seen = { box: {}, key: '', step: '', view: '' }, glides = {};
+  const THINGS = { cube: () => $('cube'), goal: () => $('goal'), noodle: () => [...document.querySelectorAll('#noodle, #body .noodle')].find(e => e.offsetWidth) };
+  const boxOf = e => { const r = e?.isConnected && e.getBoundingClientRect(); return r && r.width > 4 ? r : null; };
+  const fadeIn = (e, ms, rise = 0) => e?.animate([{ opacity: 0, transform: `translateY(${rise}px)` }, { opacity: 1, transform: 'none' }], { duration: ms, easing: 'ease-out' });
+  function scene() {
+    const t = S.view === 'play' || learn?.item ? tick() : null, view = S.view + document.body.classList.contains('doing');
+    const key = [view, learn && [learn.route, learn.si, learn.item?.i, learn.example, learn.mine], S.view === 'play' && t?.si, S.view === 'edit' && S.face].join('|'), step = [key, t && [stepStart(S.pos), t.kind === 'intro', t.part], S.level, !!trial].join('|');
+    const first = !seen.key, big = key !== seen.key;
+    for (const n in THINGS) {
+      const g = glides[n], from = (g?.playState === 'running' && boxOf(g.effect.target)) || seen.box[n]; g?.cancel(); const e = THINGS[n](), to = boxOf(e); seen.box[n] = to; glides[n] = null;
+      if (first || !from || !to || !moving() || (n === 'noodle' && !big)) continue;
+      const k = n === 'noodle' ? from.width / to.width : Math.min(from.width / 5.3, from.height / 5.7) / Math.min(to.width / 5.3, to.height / 5.7), dx = from.left + from.width / 2 - to.left - to.width / 2, dy = from.top + from.height / 2 - to.top - to.height / 2;
+      if (Math.abs(dx) + Math.abs(dy) > 3 || Math.abs(k - 1) > 0.02) glides[n] = e.animate([{ transform: `translate(${dx}px,${dy}px) scale(${k})` }, { transform: 'none' }], GLIDE);
+    }
+    if (!first && moving()) {
+      if (big) fadeIn($('body'), 300, 12); else if (step !== seen.step) fadeIn($('body'), 200);
+      if (view !== seen.view) ['now', 'transport', 'top'].forEach(id => fadeIn($(id), 300));
+    }
+    Object.assign(seen, { key, step, view });
+  }
+  new MutationObserver(scene).observe($('body'), { childList: true });
+  addEventListener('resize', () => { for (const n in THINGS) { glides[n]?.cancel(); glides[n] = null; seen.box[n] = boxOf(THINGS[n]()); } });
 
   // ---------- timeline ----------
   // one tick per thing the person does: read a stage card, look at something, or make a turn. S.pos is the next tick to do.
@@ -269,9 +297,16 @@
   const chapter = () => { const si = tick().si, from = ticks.findIndex(x => x.si === si); let to = from; while (ticks[to + 1]?.si === si) to++; return { from, to }; };
   const count = document.createElement('p'); count.id = 'count'; $('transport').prepend(count);
   [['pstep', 'Skip back', 'Go to the start of this part, or the part before'], ['prev', 'Back', 'Go back one instruction'], ['play', 'Play', 'Play the instructions one after another'], ['nstep', 'Skip', 'Skip to the next part']].forEach(([id, word, tip]) => { $(id).title = tip; $(id).setAttribute('aria-label', word === 'Play' ? word : tip); $(id).append(Object.assign(document.createElement('small'), { textContent: word })); });
+  let bar = {}, dragging = false; // where the bar is now, so it can slide to the next place; under a finger it just follows
+  function slideBar(from, at, len) {
+    const s = $('scrub'), put = v => { s.value = v; bar.v = v; s.style.setProperty('--p', `${len ? v / len * 100 : 100}%`); }, was = bar.from === from && bar.len === len ? bar.v : null, me = (bar = { from, len, v: was ?? at }), t0 = performance.now();
+    s.max = len; s.step = 1; if (was === null || was === at || dragging || !moving()) return put(at);
+    s.step = 'any'; const f = now => { if (bar !== me) return; const t = Math.min(1, Math.max(0, (now - t0) / 220)), e = 1 - (1 - t) ** 3; if (t === 1) s.step = 1; put(t === 1 ? at : was + (at - was) * e); if (t < 1) requestAnimationFrame(f); };
+    requestAnimationFrame(f);
+  }
   function drawTransport(t) {
     const { from, to } = chapter(), at = S.pos - from, len = to - from;
-    $('scrub').max = len; $('scrub').value = at; $('scrub').disabled = !len; $('scrub').style.setProperty('--p', (len ? at / len * 100 : 100) + '%');
+    $('scrub').disabled = !len; slideBar(from, at, len);
     count.innerHTML = `<b>${learn?.item ? 'These turns' : STAGES[sol.stages[t.si].id].name}</b><span>${t.kind === 'end' ? 'Finished' : `Instruction ${at + 1} of ${len + (ticks[to].kind === 'end' ? 0 : 1)}`}</span>`;
     $('prev').disabled = $('pstep').disabled = !S.pos; $('nstep').disabled = $('next').disabled = t.kind === 'end';
   }
@@ -301,7 +336,7 @@
       tellTick(t, t.empty ? 'Already done' : '');
       const count = g.steps.length, turns = g.steps.flatMap(x => x.moves).filter(m => m.m[0] !== 'y').length;
       $('body').innerHTML = `<p class="kick"><span>Stage ${t.si + 1} of ${n}</span><span>${t.empty ? 'Nothing to do' : `${count} step${count > 1 ? 's' : ''}, ${turns} turn${turns === 1 ? '' : 's'}`}</span>${voiceButton()}</p>
-        <h2>${rich(W.title)}</h2>${t.empty ? '<p>Your cube already has this part finished, so you can go straight to the next stage.</p>' : Cases.STAGE[g.id]?.parts ? story(g.id) : stepList(g.id, -1)}
+        <h2>${rich(W.title)}</h2>${t.empty ? '<p>Your cube already has this part finished, so you can go straight to the next stage.</p>' : Cases.STAGE[g.id]?.parts ? story(g.id) : speech(rich(W.goal)) + stepList(g.id, -1)}
         ${snags(g.id)}<div class="row"><button data-act="steps">See every step</button>${mine}</div>`;
     } else {
       tellTick(t, 'All six sides are done');
@@ -378,7 +413,8 @@
 
   // ---------- Noodle ----------
   const snake = Object.assign(document.createElement('div'), { id: 'noodle', className: 'noodle' }); snake.innerHTML = window.Noodle ? Noodle.SVG : ''; q('.field').append(snake);
-  function mood(m = '') { document.body.classList.toggle('with-noodle', !!window.Noodle && S.noodle); snake.classList.toggle('dead', m === 'dead'); snake.classList.toggle('happy', m === 'happy'); }
+  // on a stage's opening page Noodle is in the panel, so not beside the cube as well
+  function mood(m = '') { const t = tick(); document.body.classList.toggle('with-noodle', !!window.Noodle && S.noodle && !(t?.kind === 'intro' && !t.empty)); snake.classList.toggle('dead', m === 'dead'); snake.classList.toggle('happy', m === 'happy'); }
 
   // ---------- a look round the screen: one thing at a time, lit up, with Noodle saying what it's for ----------
   const tour = Object.assign(document.createElement('dialog'), { id: 'tour' }); tour.setAttribute('aria-label', 'A look round'); tour.innerHTML = '<div class="spot"></div><div class="card"></div>'; document.body.append(tour);
@@ -402,7 +438,7 @@
       openLearn('daisy', 2); startExample(); const i = ticks.findIndex((t, k) => k > S.pos && t.glow?.some(g => g.space)); if (i > 0) jump(i);
       after = () => { S.level = was.level; if (was.learn) openLearn(was.learn.route, was.learn.si); else { homeView(); S.learnAt = was.at; homeView(); if (was.view === 'edit') edit(S.face); else if (was.view === 'route' && S.start) routes(S.start); } };
     }
-    pause(); stops = STOPS.filter(target); stop = 0; document.body.classList.add('touring'); tour.showModal(); showStop();
+    pause(); stops = STOPS.filter(target); stop = 0; document.body.classList.add('touring'); tour.classList.add('still'); tour.showModal(); showStop(); tour.offsetWidth; tour.classList.remove('still'); // start in place, and glide after that
   }
   function placeStop() {
     if (!tour.open) return; const els = target(stops[stop]); if (!els) return;
@@ -415,7 +451,7 @@
   function showStop() {
     const words = stops[stop][1](), last = stop === stops.length - 1; target(stops[stop])?.[0].closest('#body') && target(stops[stop])[0].scrollIntoView({ block: 'center' });
     tour.querySelector('.card').innerHTML = `${speech(words)}<div class="row"><button data-act="tourback"${stop ? '' : ' disabled'}>Back</button><button data-act="tournext" class="go">${last ? 'Got it' : 'Next'}</button></div><div class="foot"><span>${stop + 1} of ${stops.length}</span>${last ? '' : '<button data-act="tourend">Skip the tour</button>'}</div>`;
-    placeStop(); tour.querySelector('.go').focus({ preventScroll: true }); hush();
+    placeStop(); if (moving() && !tour.classList.contains('still')) fadeIn(tour.querySelector('.chat p') || tour.querySelector('.card p'), 260); tour.querySelector('.go').focus({ preventScroll: true }); hush();
     if (canTalk()) { const s = tour.querySelector('.noodle'), me = ++talk; s?.classList.add('talking'); speak(words, () => {}).then(() => { if (me === talk) s?.classList.remove('talking'); }); }
   }
   function endTour() { if (tour.open) tour.close(); }
@@ -434,7 +470,7 @@
 
   // ---------- sheets ----------
   const sheet = $('sheet');
-  function openSheet(html) { pause(); $('sheetBody').innerHTML = html; if (!sheet.open) sheet.showModal(); const h = sheet.querySelector('.here'); if (h) h.scrollIntoView({ block: 'center' }); else sheet.scrollTop = 0; }
+  function openSheet(html) { pause(); $('sheetBody').innerHTML = html; if (!sheet.open) sheet.showModal(); else if (moving()) fadeIn($('sheetBody'), 200); const h = sheet.querySelector('.here'); if (h) h.scrollIntoView({ block: 'center' }); else sheet.scrollTop = 0; }
   sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
   const head = t => `<div class="head"><h2>${t}</h2><button data-act="close">Close</button></div>`;
   function stepsSheet() {
@@ -637,7 +673,7 @@
     document.body.classList.remove('doing', 'trial', 'with-noodle'); trial = null; drawLearnRail(); drawCrumbs(); if (id === 'ytwist') return drawTwist();
     const cents = SIDES.map(cent); view.stop();
     Object.assign(view, { state: Cases.begin(id, cents), glow: [], focus: null, arrow: null, marks: [], label: 'Front', letters: S.letters });
-    view.look(CubeView.REST.yaw, tilt(UNDER[id]?.[0]), 0); view.draw(); $('now').innerHTML = '';
+    view.look(CubeView.REST.yaw, tilt(UNDER[id]?.[0])); view.draw(); $('now').innerHTML = '';
     aim('duo', id, cents, undefined, ['Start', 'Finish']);
     const card = (c, i) => `<button class="case" data-case="${i}"><canvas data-thumb="${i}" aria-hidden="true"></canvas><span>${rich(c.name)}</span></button>`;
     const pics = K.show ? K.show.pics(cents) : [], list = Cases.list(id), groups = [...new Set(list.map(c => c.group))];
@@ -778,7 +814,7 @@
       <div class="stack ways">${Object.entries(ROUTES).map(route).join('')}</div>
       <p>Stuck? Show me your cube’s colours and I’ll solve it from there.</p>
       <div class="row">${canResume ? '<button data-act="resume" class="go">Carry on solving my cube</button>' : ''}${whole ? `<button data-act="mycube" class="${canResume ? '' : 'go'}">Use the cube I entered</button><button data-act="new">Enter my cube again</button>` : `<button data-act="${part ? 'continue' : 'new'}" class="${part ? 'go' : ''}">${part ? 'Finish entering my cube' : 'Enter my cube'}</button>`}<button data-act="practise">Practise on a scramble</button></div>`;
-    Object.assign(view, { state: C.solvedState(), glow: [], focus: null, arrow: null, marks: [], label: '', letters: false }); view.look(CubeView.REST.yaw, CubeView.REST.pitch, 0); view.draw();
+    Object.assign(view, { state: C.solvedState(), glow: [], focus: null, arrow: null, marks: [], label: '', letters: false }); view.look(CubeView.REST.yaw, CubeView.REST.pitch); view.draw();
     if (CubeView.calm.matches) { view.state = C.applyAll(C.solvedState(), "R U F' L"); view.draw(); return; }
     (async () => { const seq = "R U R' U' F' L F R2 U".split(' '), all = [...seq, ...C.invertAll(seq)]; for (let i = 0; me === demo && S.view === 'home'; i++) { await wait(260); if (me !== demo || S.view !== 'home') return; if (!(await view.play(all[i % all.length], 620))) return; } })();
   }
@@ -841,7 +877,7 @@
   });
   $('next').onclick = press;
   $('prev').onclick = backward; $('nstep').onclick = nextStep; $('pstep').onclick = prevStep; $('play').onclick = play; $('menu').onclick = menuSheet;
-  $('scrub').oninput = e => jump(chapter().from + +e.target.value);
+  $('scrub').oninput = e => { dragging = true; jump(chapter().from + Math.round(e.target.value)); dragging = false; };
   $('behind').onclick = () => { if (back || view.moved) resetLook(); else { back = true; $('behind').textContent = 'Reset view'; view.look(CubeView.REST.yaw + Math.PI); } };
   $('back').onclick = () => {
     if (learn?.ret) wayBack(); else if (learn && (learn.example || learn.item || learn.mine)) openLearn(learn.route, learn.si);

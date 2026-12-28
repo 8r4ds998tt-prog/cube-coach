@@ -206,7 +206,7 @@ body[data-view=learn]:not(.doing) #transport{display:none}
 .noodle svg{display:block;width:100%;height:auto;overflow:visible}.noodle .out,.noodle .belly{display:none}
 .noodle .head{transform-origin:92px 48px;animation:sway 4s ease-in-out infinite}.noodle .tongue{transform-origin:131px 47px;transform:scaleX(0);animation:flick 3.4s linear infinite}.noodle .eye{transform-origin:110px 30px;animation:blink 5s linear infinite}.noodle .jaw{transform-origin:84px 46px;transform:scaleY(.25)}
 .talking.noodle .jaw{animation:chat .32s ease-in-out infinite alternate}.happy.noodle .flop{transform-origin:80px 140px;animation:hop .5s ease-in-out 4 alternate}
-.dead.noodle .flop{transform:rotate(180deg);transform-origin:80px 80px;transition:transform .5s ease-in}.dead.noodle .head,.dead.noodle .tongue,.dead.noodle .eye{animation:none}.dead.noodle .tongue{transform:none}.dead.noodle .eye,.dead.noodle .back{display:none}.dead.noodle .out,.dead.noodle .belly{display:block}
+.noodle .flop{transform-origin:80px 80px;transition:transform .5s var(--glide)}.dead.noodle .flop{transform:rotate(180deg)}.dead.noodle .head,.dead.noodle .tongue,.dead.noodle .eye{animation:none}.dead.noodle .tongue{transform:none}.dead.noodle .eye,.dead.noodle .back{display:none}.dead.noodle .out,.dead.noodle .belly{display:block}
 @keyframes sway{50%{transform:rotate(5deg)}}@keyframes flick{0%,84%,92%,100%{transform:scaleX(0)}88%,96%{transform:scaleX(1)}}@keyframes blink{0%,95%,100%{transform:none}97%{transform:scaleY(.1)}}@keyframes chat{to{transform:scaleY(1)}}@keyframes hop{to{transform:translateY(-14px)}}
 @container(min-width:600px){
   .with-noodle #noodle{display:block;position:absolute;left:16px;bottom:22px;width:150px}
@@ -217,9 +217,20 @@ body[data-view=learn]:not(.doing) #transport{display:none}
 .voice{display:flex;align-items:center;gap:10px}.voice label{font-weight:650}.voice select{flex:1;min-width:0;min-height:48px;padding:0 12px;border:0;border-radius:14px;background:var(--fill);color:var(--ink);font:inherit}.voice option{background:var(--bg);color:var(--ink)}.voice button{flex:none;padding:0 18px}
 /* the look round */
 #tour{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border-radius:0;background:none;overflow:hidden}#tour::backdrop{background:none}
-#tour .spot{position:absolute;border-radius:16px;box-shadow:0 0 0 4px #fff,0 0 0 9999px #0d0915b0;transition:left .3s,top .3s,width .3s,height .3s}
+#tour .spot{position:absolute;border-radius:16px;box-shadow:0 0 0 4px #fff,0 0 0 9999px #0d0915b0;transition:left .45s var(--glide),top .45s var(--glide),width .45s var(--glide),height .45s var(--glide)}
 #tour .card{position:absolute;width:min(400px,calc(100vw - 24px));padding:18px;border-radius:22px;background:var(--bg);color:var(--ink);display:grid;gap:14px;box-shadow:0 0 0 2px var(--ink)}
 #tour .chat .noodle{width:92px}#tour .foot{display:flex;justify-content:space-between;align-items:center;min-height:40px;color:var(--soft);font-size:15px}#tour .foot button{background:none;min-height:40px;padding:0 6px;text-decoration:underline;text-underline-offset:4px;font-weight:600}
 .touring #noodle{visibility:hidden}
-@media(prefers-reduced-motion:reduce){#tour .spot{transition:none}}
+#tour .card{transition:left .45s var(--glide),top .45s var(--glide)}#tour.still *{transition:none}
 @container(min-width:600px){.with-noodle #orbit,.with-noodle #replay{bottom:136px}}
+/* pop-ups, folding sections and small changes ease in and out; the bigger moves are in js/app.js */
+:root{--glide:cubic-bezier(.3,.7,.2,1);interpolate-size:allow-keywords}
+dialog{opacity:0;transform:translateY(18px);transition:opacity .22s ease-out,transform .22s ease-out,overlay .22s allow-discrete,display .22s allow-discrete}dialog[open]{opacity:1;transform:none}dialog:not([open]){pointer-events:none}
+dialog::backdrop{opacity:0;transition:opacity .22s,overlay .22s allow-discrete,display .22s allow-discrete}dialog[open]::backdrop{opacity:1}
+@starting-style{dialog[open]{opacity:0;transform:translateY(18px)}dialog[open]::backdrop{opacity:0}}
+#tour,#tour[open]{transform:none}
+details::details-content{height:0;overflow:clip;transition:height .28s var(--glide),content-visibility .28s allow-discrete}details[open]::details-content{height:auto}
+#rail i{transition:height .25s,margin .25s}#rail i::after{transition:width .35s var(--glide)}#rail span{transition:color .25s}
+button{transition:background-color .15s,color .15s,opacity .15s}
+#now>b,#now>svg,#now .yours{animation:appear .25s ease-out}@keyframes appear{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){#now *,dialog::backdrop,details::details-content,#rail i::after{animation:none!important;transition:none!important}}

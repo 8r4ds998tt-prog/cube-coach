@@ -45,14 +45,14 @@
     // animate one move from the current state; resolves true if it ran to the end
     play(name, ms) {
       this.stop();
-      const m = C.move(name), me = (this.turn = { m, a: 0 }), t0 = performance.now();
+      const m = C.move(name), me = (this.turn = { m, a: 0 }), t0 = performance.now(); this.same = true;
       return new Promise(res => {
         me.res = res;
         const f = now => {
           if (this.turn !== me) return;
           const t = Math.min(1, (now - t0) / ms), e = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
           me.a = e * m.turns * Math.PI / 2 * m.dir; this.draw();
-          if (t < 1) requestAnimationFrame(f); else { this.state = C.apply(this.state, name); this.turn = null; this.draw(); res(true); }
+          if (t < 1) requestAnimationFrame(f); else { this.state = C.apply(this.state, name); this.turn = null; this.same = true; this.draw(); res(true); }
         };
         requestAnimationFrame(f);
       });
@@ -74,9 +74,10 @@
     draw() {
       const w = this.cv.clientWidth, h = this.cv.clientHeight, dpr = Math.min(3, root.devicePixelRatio || 1);
       if (!w || !h) return;
+      this.blend();
       if (this.cv.width !== Math.round(w * dpr) || this.cv.height !== Math.round(h * dpr)) { this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr); }
       const g = this.g; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-      this.unit = Math.min(w / 5.3, h / (this.label ? 5.7 : 5.3)) * this.scale; this.cx = w / 2; this.cy = h * (this.label ? 0.475 : 0.5);
+      this.unit = Math.min(w / 5.3, h / (this.label ? 5.7 : 5.3)) * this.scale; this.cx = w / 2; this.cy = h * (this.label ? 0.475 : 0.5); this.size = [w, h];
       const eye = this.eye();
       if (this.shadow && this.pitch > 0.05) {
         g.fillStyle = 'rgba(20,10,40,.2)'; const k = 1.72;
@@ -93,6 +94,19 @@
         const rear = Math.cos(this.yaw) < 0, p = this.project([0, -1.95, rear ? -1.75 : 1.75]); g.fillStyle = getComputedStyle(this.cv).color; g.globalAlpha = Math.max(0, Math.min(1, Math.abs(Math.cos(this.yaw)) * 2 - 0.4));
         g.font = '600 13px ui-rounded, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(rear ? 'Back' : this.label, p[0], p[1] + 8); g.globalAlpha = 1;
       }
+      const o = this.old; if (!o) return;
+      const k = this.unit / o.unit, left = 1 - (performance.now() - o.t0) / 240; if (left <= 0) { this.old = null; return; }
+      g.globalAlpha = left * left; g.drawImage(o.img, this.cx - o.cx * k, this.cy - o.cy * k, o.size[0] * k, o.size[1] * k); g.globalAlpha = 1;
+      if (!this.due) { this.due = true; requestAnimationFrame(() => { this.due = false; this.draw(); }); }
+    }
+    // When the colours, outlines or arrow change, keep a copy of the last picture and fade it out over the new one.
+    // A turn starting or finishing looks the same either way, so those are let through with `same`.
+    blend() {
+      const sig = JSON.stringify([this.state, this.glow, this.focus, this.arrow, this.marks, this.label, this.letters, !!this.turn]), was = this.sig; this.sig = sig;
+      const same = this.same; this.same = false;
+      if (was === undefined || was === sig || same || reduce.matches || !this.size || !this.cv.width) return;
+      const img = document.createElement('canvas'); img.width = this.cv.width; img.height = this.cv.height; img.getContext('2d').drawImage(this.cv, 0, 0);
+      this.old = { img, unit: this.unit, cx: this.cx, cy: this.cy, size: this.size, t0: performance.now() };
     }
     // turn a point about an axis
     spin(axis, ang) {
