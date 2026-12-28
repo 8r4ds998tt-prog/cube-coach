@@ -1,5 +1,5 @@
 {
-  const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id);
+  const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id), q = s => document.querySelector(s);
   const KEY = 'cube-coach-1', FACE_ORDER = [2, 1, 5, 4, 0, 3]; // front, right, back, left, top, bottom
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private browsing: just don't remember */ } } };
 
@@ -8,9 +8,10 @@
   const S = Object.assign({
     view: 'home', cube: blank(), face: 0, cell: 0, unlocked: false, scramble: null,
     route: 'daisy', oneTrick: false, start: null, pos: 0, learnAt: null,
-    speed: 'normal', stops: 'stage', spot: true, letters: false,
+    speed: 'normal', stops: 'stage', spot: true, letters: false, voice: true, v: 2,
   }, valid(store.get()));
-  function valid(v) { return v && Array.isArray(v.cube) && v.cube.length === 54 ? v : {}; }
+  // places in a solve are counted differently since version 2, so an older one starts again from its first step
+  function valid(v) { return v && Array.isArray(v.cube) && v.cube.length === 54 ? (v.v === 2 ? v : { ...v, pos: 0, v: 2 }) : {}; }
   // The follow-along guide and its example solves borrow the player, so while one is open the person's own solve is kept aside in learn.keep.
   let learn = null, resumeView = S.view;
   const save = () => store.set({ ...S, view: S.view === 'home' ? resumeView : S.view, ...(learn ? learn.keep : {}) });
@@ -39,7 +40,7 @@
   const tilt = u => (u ? -0.5 : CubeView.REST.pitch);
   let aimKey = '';
   function aim(mode, id, cents, yaw = CubeView.REST.yaw, heads = []) {
-    document.body.dataset.aim = mode; if (!mode) { aimKey = ''; return; }
+    document.body.dataset.aim = mode; if (!mode) { aimKey = ''; $('capA').textContent = $('capB').textContent = ''; return; }
     const duo = mode === 'duo', [a, b] = UNDER[id] || [0, 0], key = mode + id + yaw;
     Object.assign(aimView, { state: Cases.goal(id, cents), letters: S.letters, label: duo ? 'Front' : '' });
     if (key !== aimKey) {
@@ -57,22 +58,58 @@
   }
 
   // ---------- timeline ----------
-  // one tick per thing the person does: read a stage card, or make a turn. S.pos is the next tick to do.
+  // one tick per thing the person does: read a stage card, look at something, or make a turn. S.pos is the next tick to do.
   function build() {
     sol = Solver.solve(S.start, S.route, { oneTrick: S.oneTrick }); ticks = [];
     let st = S.start; const real = sol.stages;
     real.forEach((g, si) => {
       ticks.push({ kind: 'intro', si, st, empty: !g.steps.length });
-      g.steps.forEach((x, xi) => x.moves.forEach((m, mi) => { ticks.push({ kind: 'move', si, xi, mi, step: x, m: m.m, st }); st = C.apply(st, m.m); }));
+      g.steps.forEach((x, xi) => Lesson.beats(g.id, x, st, xi === 0).forEach(b => {
+        const m = b.m === undefined ? null : x.moves[b.m].m;
+        ticks.push({ ...b, kind: m ? 'move' : 'say', si, xi, mi: b.m, step: x, m, st }); if (m) st = C.apply(st, m);
+      }));
     });
     ticks.push({ kind: 'end', si: real.length - 1, st });
     S.pos = Math.min(S.pos, ticks.length - 1);
   }
   const tick = () => ticks[S.pos];
-  const stepStart = i => { while (i > 0 && ticks[i].kind === 'move' && ticks[i].mi > 0) i--; return i; };
+  const within = i => i > 0 && !!ticks[i].step && ticks[i - 1].step === ticks[i].step; // part way through a step
+  const stepStart = i => { while (within(i)) i--; return i; };
   const frontYaw = x => { const l = x.moves.some(m => m.m[0] === 'L'), r = x.moves.some(m => m.m[0] === 'R'); return l && !r ? -CubeView.REST.yaw : CubeView.REST.yaw; };
-  const SPEED = { slow: [1000, 800], normal: [600, 420], fast: [260, 90] };
+  const SPEED = { slow: 1300, normal: 850, fast: 350 };
   const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  // ---------- saying it ----------
+  // The words under the cube appear one at a time, and are spoken if the voice is on. told.over settles once there's been time to take them in.
+  const synth = window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
+  let told = { over: Promise.resolve() }, toldTick = null, talk = 0, utter = null;
+  const canTalk = () => S.voice && synth;
+  function speak(text, onword) {
+    return new Promise(res => {
+      const u = (utter = new SpeechSynthesisUtterance(text)), all = synth.getVoices(), rate = { slow: 0.8, normal: 0.95, fast: 1.25 }[S.speed];
+      u.lang = 'en-GB'; u.voice = all.find(v => /^en[-_]GB/i.test(v.lang) && v.localService) || all.find(v => /^en[-_]GB/i.test(v.lang)) || all.find(v => /^en/i.test(v.lang)) || null; u.rate = rate;
+      u.onend = () => res(true); u.onerror = () => res(false); u.onboundary = e => onword(e.charIndex);
+      setTimeout(() => res(false), text.length * 110 / rate + 4000); synth.speak(u); // some devices never say they've finished
+    });
+  }
+  // stop talking; whatever was still to come is shown at once
+  function hush() { talk++; if (synth && (synth.speaking || synth.pending)) synth.cancel(); if (!told.done) told.cut = true; document.querySelectorAll('#say .w').forEach(w => w.classList.add('in')); }
+  function tell(html, glyphHtml = '') {
+    hush(); const me = talk; $('now').innerHTML = `${glyphHtml}<span id="say">${html}</span>`;
+    const el = $('say'), text = el.textContent, words = []; let at = 0;
+    const wrap = node => { const w = document.createElement('span'); w.className = 'w'; w.textContent = node.textContent; at += node.length; words.push([w, at - node.length]); return w; };
+    [...el.childNodes].forEach(n => {
+      if (n.nodeType !== 3) { n.classList.add('w'); words.push([n, at]); at += n.textContent.length; return; }
+      n.replaceWith(...n.textContent.split(/(\s+)/).filter(Boolean).map(s => (/\s/.test(s) ? (at += s.length, s) : wrap(document.createTextNode(s)))));
+    });
+    const mine = (told = { done: false, cut: false }), upTo = i => words.forEach(([w, a]) => { if (a <= i) w.classList.add('in'); });
+    const quick = CubeView.calm.matches, talking = canTalk(), rate = { slow: 0.8, normal: 0.95, fast: 1.25 }[S.speed];
+    const typed = (async () => { for (const [w] of words) { if (me !== talk) return; w.classList.add('in'); if (!quick) await wait(talking ? (w.textContent.length + 1) * 62 / rate : { slow: 330, normal: 220, fast: 80 }[S.speed]); } if (quick && !talking) await wait(words.length * 220); })();
+    const spoken = talking ? wait(60).then(() => me === talk && speak(text, upTo)) : Promise.resolve(false);
+    mine.over = Promise.all([typed, spoken]).then(([, ok]) => wait(ok ? 350 : { slow: 1500, normal: 900, fast: 250 }[S.speed])).then(() => { mine.done = !mine.cut; });
+  }
+  // say a tick's words once, however often the page is redrawn while it's up
+  function tellTick(t, html, glyphHtml) { if (toldTick === t) return; toldTick = t; tell(html, glyphHtml); }
 
   // finished pieces stay bright while the layers are being built, so you can see the daisy, cross or layer you already have
   function finished(id, st) {
@@ -81,34 +118,39 @@
     const kept = { daisy: petals, cross: [...petals, ...D], direct: D, corners: [...D, ...DC], middle: [...D, ...DC, ...M], pairs: [...D, ...DC, ...M] }[id] || [];
     return kept.filter(k => petals.includes(k) || home(k)).map(k => C.at(st, k));
   }
-  let lastStep = null;
+  let lastStep = null, lastLook = '';
   const caseStage = () => ROUTES[learn.route].stages[learn.si];
   // look from underneath when that's where the thing to see is
   function beneath(t = tick()) {
+    if (t.under) return true;
     if (learn?.item) return S.pos === 0 ? !!learn.item.under : t.kind === 'end' && !learn.item.rest && !!UNDER[caseStage()]?.[1];
     return t.kind === 'intro' && !t.empty && !!UNDER[sol.stages[t.si].id]?.[0];
   }
   function show() {
     const t = tick(); view.stop(); view.state = t.st;
     const steps = t.kind === 'intro' ? sol.stages[t.si].steps : [];
-    view.focus = !S.spot ? null : t.kind === 'move' ? t.step.focus && [...t.step.focus, ...(learn?.item ? [] : finished(sol.stages[t.si].id, ticks[stepStart(S.pos)].st))] : steps.length && steps.every(x => x.focus) ? steps.flatMap(x => x.focus) : null;
+    view.glow = t.glow || []; view.focus = !S.spot ? null : t.step ? t.step.focus && [...t.step.focus, ...view.glow.filter(q => q.piece).map(q => q.piece), ...(learn?.item ? [] : finished(sol.stages[t.si].id, ticks[stepStart(S.pos)].st))] : steps.length && steps.every(x => x.focus) ? steps.flatMap(x => x.focus) : null;
     view.arrow = t.kind === 'move' ? t.m : null; view.marks = []; view.letters = S.letters; view.label = 'Front';
-    const id = t.kind === 'move' ? t.step : t;
-    if (id !== lastStep) { lastStep = id; resetLook(t); $('body').scrollTop = 0; } else if (beneath()) resetLook(t);
-    const id2 = learn?.item ? caseStage() : sol.stages[t.si].id, held = centresOf(t.st), yaw = t.kind === 'move' ? frontYaw(t.step) : learn?.item ? frontYaw(learn.item) : undefined;
+    const id = t.step || t, at = lookFor(t).join();
+    if (id !== lastStep || at !== lastLook) { if (!t.step || id !== lastStep) $('body').scrollTop = 0; lastStep = id; lastLook = at; resetLook(t); }
+    const id2 = learn?.item ? caseStage() : sol.stages[t.si].id, held = centresOf(t.st), yaw = t.step ? frontYaw(t.step) : learn?.item ? frontYaw(learn.item) : undefined;
     if (t.kind === 'intro' && !t.empty) aim('duo', id2, held, yaw, [learn ? 'Example cube now' : 'Your cube now', 'After this stage']);
-    else if (t.kind === 'move' || learn?.item) aim('corner', id2, held[0] === cent(0) ? held : centresOf(ticks[stepStart(S.pos)].st), yaw);
+    else if (t.step || learn?.item) aim('corner', id2, held[0] === cent(0) ? held : centresOf(ticks[stepStart(S.pos)].st), yaw);
     else aim('');
-    view.draw(); if (learn && !learn.example) drawCase(); else drawPanel(); save();
+    view.draw(); if (toldTick !== t) view.pulse(); if (learn && !learn.example) drawCase(); else drawPanel(); save();
   }
-  function resetLook(t = tick()) { back = false; view.moved = false; $('behind').textContent = 'See the back'; view.look(t.kind === 'move' ? frontYaw(t.step) : learn?.item ? frontYaw(learn.item) : CubeView.REST.yaw, tilt(beneath(t))); }
+  function resetLook(t = tick()) { back = false; view.moved = false; $('behind').textContent = 'See the back'; view.look(...lookFor(t)); }
+  // turns are always shown from the usual side; when there's something to find, the view swings round to it
+  function lookFor(t) {
+    const yaw = t.step ? frontYaw(t.step) : learn?.item ? frontYaw(learn.item) : CubeView.REST.yaw, under = beneath(t);
+    return t.kind === 'say' && !under && !learn?.item ? view.bestLook(yaw) : [yaw, tilt(under)];
+  }
 
   async function forward() {
     const t = tick(); if (t.kind === 'end') return false;
     if (view.turn) { S.pos++; show(); return true; } // tapped again mid-turn: finish it at once
     if (t.kind === 'move') {
-      if (beneath()) view.look(frontYaw(t.step));
-      const ms = SPEED[S.speed][0] * (t.m[1] === '2' ? 1.5 : 1) * (CubeView.calm.matches ? 0.5 : 1);
+      const ms = SPEED[S.speed] * (t.m[1] === '2' ? 1.5 : 1) * (CubeView.calm.matches ? 0.5 : 1);
       if (!(await view.play(t.m, ms))) return false;
     }
     S.pos++; show(); return true;
@@ -118,29 +160,28 @@
     if (view.turn) return show();
     if (!S.pos) return;
     const p = ticks[S.pos - 1];
-    if (p.kind === 'move') { view.arrow = null; if (!(await view.play(C.invert(p.m), SPEED[S.speed][0] * 0.7))) return; }
+    if (p.kind === 'move') { view.arrow = null; if (!(await view.play(C.invert(p.m), SPEED[S.speed] * 0.7))) return; }
     S.pos--; show();
   }
   function jump(i) { pause(); S.pos = Math.max(0, Math.min(ticks.length - 1, i)); show(); }
-  const nextStep = () => { let i = S.pos + 1; while (i < ticks.length - 1 && ticks[i].kind === 'move' && ticks[i].mi) i++; jump(i); };
+  const nextStep = () => { let i = S.pos + 1; while (i < ticks.length - 1 && within(i)) i++; jump(i); };
   const prevStep = () => { const s = stepStart(S.pos); jump(s < S.pos ? s : stepStart(Math.max(0, s - 1))); };
-  function pause() { runId++; playing = false; document.body.classList.remove('playing'); $('play').setAttribute('aria-label', 'Play'); }
+  function pause(talkOn) { if (!talkOn) hush(); runId++; playing = false; document.body.classList.remove('playing'); $('play').setAttribute('aria-label', 'Play'); }
   async function play() {
     if (playing) return pause();
-    if (tick().kind === 'end') S.pos = 0;
+    if (tick().kind === 'end') { S.pos = 0; show(); }
     playing = true; const me = ++runId; document.body.classList.add('playing'); $('play').setAttribute('aria-label', 'Pause'); awake();
+    if (told.cut) { toldTick = null; show(); } // paused part way through a sentence: say it again
     let first = true;
     while (me === runId && tick().kind !== 'end') {
       const t = tick();
-      if (!first) {
-        if (t.kind === 'intro' && !t.empty && S.stops !== 'never') break;
-        if (t.kind === 'move' && t.mi === 0 && S.stops === 'step') break;
-        await wait(t.kind === 'intro' ? 1600 : SPEED[S.speed][1] * (t.mi === 0 ? 2.5 : 1)); if (me !== runId) return;
-      }
+      if (!first && (t.kind === 'intro' ? !t.empty && S.stops !== 'never' : S.stops === 'step' && !within(S.pos))) break;
+      if (t.kind !== 'intro') await told.over; else if (!first) await wait(t.empty ? 1600 : 4000); // never move until the words have been read
+      if (me !== runId) return;
       first = false;
       if (!(await forward())) { if (me === runId) pause(); return; }
     }
-    if (me === runId) pause();
+    if (me === runId) pause(true);
   }
   let lock = null;
   async function awake() { try { if (!lock || lock.released) lock = await navigator.wakeLock.request('screen'); } catch { /* not supported here */ } }
@@ -148,12 +189,18 @@
 
   // ---------- player panel ----------
   const snags = (id, open) => `<details${open ? ' open' : ''}><summary>If something looks odd</summary><dl>${STAGES[id].snags.map(([a, b]) => `<div><dt>${rich(a)}</dt><dd>${rich(b)}</dd></div>`).join('')}</dl></details>`;
-  function chips(x, base, at) {
-    const btn = i => `<button data-go="${base + i}" class="${i < at ? 'was' : i === at ? 'is' : ''}" aria-label="${x.moves[i].m[0] === 'y' ? 'Turn the whole cube' : x.moves[i].m}"${i === at ? ' aria-current="step"' : ''}>${moveLabel(x.moves[i].m)}</button>`;
+  // the step's turns in a row; tap one to go to it
+  function chips(x) {
+    const go = x.moves.map((_, i) => ticks.findIndex(q => q.step === x && q.mi === i));
+    const btn = i => `<button data-go="${go[i]}" class="${go[i] < S.pos ? 'was' : go[i] === S.pos ? 'is' : ''}" aria-label="${x.moves[i].m[0] === 'y' ? 'Turn the whole cube' : x.moves[i].m}"${go[i] === S.pos ? ' aria-current="step"' : ''}>${moveLabel(x.moves[i].m)}</button>`;
     const groups = []; x.moves.forEach((m, i) => { const last = groups[groups.length - 1], size = x.reps ? 4 : 99; if (last && last.kind === m.kind && last.ids.length < size) last.ids.push(i); else groups.push({ kind: m.kind, ids: [i] }); });
     return `<div class="seq">${groups.map(q => `<span class="${q.kind === 'setup' ? 'set' : ''}">${q.ids.map(btn).join('')}</span>`).join('')}</div>`;
   }
-  const nowMove = (m, F) => `${m[0] === 'y' ? SPIN : `<b>${glyph(m)}</b>`}<span>${rich(TURN[m], { F })}</span>`;
+  const glyphOf = m => (m ? (m[0] === 'y' ? SPIN : `<b>${glyph(m)}</b>`) : '');
+  const sayTick = t => tellTick(t, rich(t.say, { F: t.m ? C.apply(t.st, t.m)[22] : undefined }), glyphOf(t.m));
+  const voiceButton = () => (synth ? `<button data-act="voice" class="pill" aria-pressed="${S.voice}">${S.voice ? 'Voice on' : 'Voice off'}</button>` : '');
+  // the stage's numbered instructions, with the one being done now picked out
+  const stepList = (id, at) => `<ol class="walk">${Cases.steps(id, true).map((x, i) => `<li class="${i === at ? 'on' : ''}"${i === at ? ' aria-current="step"' : ''}>${rich(x)}</li>`).join('')}</ol>`;
   function drawTransport(t) {
     $('scrub').max = ticks.length - 1; $('scrub').value = S.pos; $('scrub').style.setProperty('--p', S.pos / (ticks.length - 1) * 100 + '%');
     $('prev').disabled = $('pstep').disabled = !S.pos; $('nstep').disabled = $('next').disabled = t.kind === 'end';
@@ -166,25 +213,24 @@
       return Math.max(0, Math.min(1, (S.pos - from) / len)) * 100;
     });
     drawTransport(t); $('scrub').setAttribute('aria-valuetext', `Stage ${t.si + 1}, ${W.name}`);
-    $('next').textContent = t.kind === 'move' ? 'Next turn' : t.kind === 'end' ? 'Solved' : t.empty ? 'Skip ahead' : 'Start stage';
+    $('next').textContent = t.kind === 'move' ? 'Show the turn' : t.kind === 'say' ? 'Next' : t.kind === 'end' ? 'Solved' : t.empty ? 'Skip ahead' : 'Start';
 
     const mine = learn ? `<button data-learn="${learn.si}">Now try it on my cube</button>` : '<button data-act="lost">My cube looks different</button>';
-    if (t.kind === 'move') {
-      const x = t.step, F = C.apply(t.st, t.m)[22];
-      $('now').innerHTML = nowMove(t.m, F);
-      $('body').innerHTML = `<p class="kick"><span>Stage ${t.si + 1} of ${n}: ${rich(W.name)}</span>${x.pieces ? `<span>${cap(x.pieces)}</span>` : ''}${x.special ? '<span class="tag">Special case</span>' : ''}</p>
-        <h2>${rich(x.title)}</h2>
-        ${chips(x, S.pos - t.mi, t.mi)}
-        <p>${rich(x.text)}</p>${x.note ? `<p class="note">${rich(x.note)}</p>` : ''}
+    if (t.step) {
+      const x = t.step; sayTick(t);
+      $('body').innerHTML = `<p class="kick"><span>Stage ${t.si + 1} of ${n}${x.pieces ? `, ${x.pieces}` : ''}</span>${x.special ? '<span class="tag">Special case</span>' : ''}${voiceButton()}</p>
+        <h2>${rich(W.title)}</h2>${stepList(g.id, t.at)}${chips(x)}
         ${snags(g.id)}<div class="row">${mine}</div>`;
+      const on = q('.walk .on'), b = $('body'), low = on.offsetTop + on.offsetHeight - b.offsetTop, top = on.offsetTop - b.offsetTop; // keep the current instruction in sight
+      if (low > b.scrollTop + b.clientHeight - 8 || top < b.scrollTop) b.scrollTop = Math.max(0, top - 12);
     } else if (t.kind === 'intro') {
-      $('now').innerHTML = '<span>Already done</span>';
+      tellTick(t, t.empty ? 'Already done' : '');
       const count = g.steps.length, turns = g.steps.flatMap(x => x.moves).filter(m => m.m[0] !== 'y').length;
-      $('body').innerHTML = `<p class="kick"><span>Stage ${t.si + 1} of ${n}</span><span>${t.empty ? 'Nothing to do' : `${count} step${count > 1 ? 's' : ''}, ${turns} turn${turns === 1 ? '' : 's'}`}</span></p>
-        <h2>${rich(W.title)}</h2><p>${t.empty ? 'Your cube already has this part finished, so you can go straight to the next stage.' : `${rich(W.goal)} ${rich(W.look)}`}</p>
-        ${snags(g.id, true)}<div class="row"><button data-act="steps">See every step</button>${mine}</div>`;
+      $('body').innerHTML = `<p class="kick"><span>Stage ${t.si + 1} of ${n}</span><span>${t.empty ? 'Nothing to do' : `${count} step${count > 1 ? 's' : ''}, ${turns} turn${turns === 1 ? '' : 's'}`}</span>${voiceButton()}</p>
+        <h2>${rich(W.title)}</h2>${t.empty ? '<p>Your cube already has this part finished, so you can go straight to the next stage.</p>' : stepList(g.id, -1)}
+        ${snags(g.id)}<div class="row"><button data-act="steps">See every step</button>${mine}</div>`;
     } else {
-      $('now').innerHTML = '<span>All six sides done</span>';
+      tellTick(t, 'All six sides are done');
       $('body').innerHTML = `<h2>Solved</h2><p>That took ${sol.turns} turns by the ${ROUTES[sol.route].name.toLowerCase()} route. ${sol.route === 'pairs' ? 'Do the same patterns often enough and you’ll stop needing the prompts.' : 'Scramble it and go again. Try to predict each step before you tap.'}</p>
         <div class="stack"><button data-act="new" class="go">Enter another cube</button><button data-act="practise">Practise on a scramble</button><button data-act="restart">Replay this solve</button></div>
         <div class="row"><button data-act="lost">My cube isn’t solved</button></div>`;
@@ -200,7 +246,7 @@
     let html = head('Every step') + '<div class="steps">'; const here = stepStart(S.pos);
     ticks.forEach((t, i) => {
       if (t.kind === 'intro') html += `<h3>${t.si + 1}. ${rich(STAGES[sol.stages[t.si].id].title)}</h3><button data-go="${i}" class="${i === here ? 'here' : ''}"><span>${t.empty ? 'Already done' : 'What to look for'}</span></button>`;
-      else if (t.kind === 'move' && t.mi === 0) html += `<button data-go="${i}" class="${i === here ? 'here' : ''}"><span>${rich(t.step.title)}</span><small>${t.step.moves.length} ${t.step.moves.length === 1 ? 'move' : 'moves'}</small></button>`;
+      else if (t.step && !within(i)) html += `<button data-go="${i}" class="${i === here ? 'here' : ''}"><span>${rich(t.step.title)}</span><small>${t.step.moves.length} ${t.step.moves.length === 1 ? 'move' : 'moves'}</small></button>`;
     });
     openSheet(html + '</div>');
   }
@@ -209,12 +255,12 @@
   function optionsSheet() {
     const following = learn && !learn.example;
     openSheet(`${head('Options')}${following ? '' : `<div class="stack"><button data-act="steps">See every step</button><button data-act="lost">My cube looks different</button><button data-act="routes">Change route</button></div>`}
-      <h3>Turning speed</h3>${seg('speed', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])}
-      ${following ? '' : `<h3>When playing, stop at</h3>${seg('stops', [['step', 'Each step'], ['stage', 'Each stage'], ['never', 'The end']])}${toggle('spot', 'Dim the pieces that don’t matter yet')}`}${toggle('letters', 'Show colour letters on stickers')}
+      <h3>Speed</h3>${seg('speed', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])}
+      ${following ? '' : `<h3>When playing, stop at</h3>${seg('stops', [['step', 'Each step'], ['stage', 'Each stage'], ['never', 'The end']])}${toggle('spot', 'Dim the pieces that don’t matter yet')}`}${toggle('letters', 'Show colour letters on stickers')}${synth ? toggle('voice', 'Read the instructions aloud') : ''}
       <h3>What the letters mean</h3><div class="moves">${['R', "R'", 'L', "L'", 'U', "U'", 'F', "F'", 'D', "D'", 'M', 'R2'].map(m => `<b>${glyph(m)}</b><span>${TURN[m]}</span>`).join('')}<b>${SPIN.replace('<svg', '<svg width="20" height="20"')}</b><span>Turn the whole cube in your hands. No layers move.</span></div>`);
   }
   function lostSheet() {
-    const p = ticks[S.pos - 1], m = p && p.kind === 'move' ? p.m : null;
+    let i = S.pos - 1; while (i > 0 && ticks[i].kind === 'say') i--; const p = ticks[i], m = p && p.kind === 'move' ? p.m : null;
     const slip = m && m[0] !== 'y' && m[1] !== '2' ? `<h3>Turned the last one the wrong way?</h3><p>The last turn was <b>${glyph(m)}</b>. If you did <b>${glyph(C.invert(m))}</b> by mistake, do <b>${glyph(m)}</b> twice now and you’re back on track.</p>` : '';
     openSheet(`${head('My cube looks different')}
       <h3>Check how you’re holding it</h3><p>${rich('{Y} centre on top, ')}${chip(tick().st[22])} centre facing you. If the picture has been turned round, tap Reset view.</p>${slip}
@@ -239,7 +285,7 @@
   function lookAt(ms) { const [y, p] = LOOK[FACE_ORDER[S.face]]; view.look(y + (p === 0.3 ? -0.35 : -0.2), p, ms); }
   function drawEdit() {
     const f = FACE_ORDER[S.face], bad = problems ? problems.problems.flatMap(p => p.stickers) : [];
-    Object.assign(view, { state: S.cube, focus: null, arrow: null, label: '', letters: S.letters, marks: bad.length && bad.length < 9 ? bad : [f * 9 + S.cell] }); view.stop(); view.draw();
+    Object.assign(view, { state: S.cube, glow: [], focus: null, arrow: null, label: '', letters: S.letters, marks: bad.length && bad.length < 9 ? bad : [f * 9 + S.cell] }); view.stop(); view.draw();
     $('back').textContent = 'Home'; $('now').innerHTML = '';
     const counts = COLOURS.map((_, i) => S.cube.filter(x => x === i).length), left = 54 - filled();
     const cell = i => { const c = S.cube[f * 9 + i], fixed = i === 4 && !S.unlocked; return `<button data-cell="${i}" class="${i === S.cell ? 'sel ' : ''}${bad.includes(f * 9 + i) ? 'bad' : ''}" style="${c == null ? '' : `--k:${COLOURS[c].hex};`}--t:${c == null ? '#fff' : ink(c)}" ${fixed ? 'disabled style="opacity:1"' : ''} aria-label="Row ${Math.floor(i / 3) + 1}, column ${i % 3 + 1}, ${c == null ? 'blank' : nameOf(c)}">${S.letters && c != null ? nameOf(c)[0].toUpperCase() : ''}</button>`.replace(/style="([^"]*)" disabled style="opacity:1"/, 'style="$1;opacity:1" disabled'); };
@@ -282,7 +328,7 @@
     pause(); aim(''); learn = null; S.start = state.slice(); S.pos = 0; S.view = 'route'; document.body.dataset.view = 'route'; drawRoutes(); save();
   }
   function drawRoutes() {
-    Object.assign(view, { state: S.start, focus: null, arrow: null, marks: [], label: 'Front', letters: S.letters }); view.stop(); view.look(CubeView.REST.yaw);
+    Object.assign(view, { state: S.start, glow: [], focus: null, arrow: null, marks: [], label: 'Front', letters: S.letters }); view.stop(); view.look(CubeView.REST.yaw);
     $('back').textContent = 'Edit'; $('now').innerHTML = '';
     if (C.isSolved(S.start)) { $('body').innerHTML = '<h2>This cube is already solved</h2><p>Give it a scramble and come back, or practise on one of ours.</p><div class="stack"><button data-act="practise" class="go">Practise on a scramble</button><button data-act="new">Enter another cube</button></div>'; return; }
     options = Object.fromEntries(Object.keys(ROUTES).map(k => [k, Solver.solve(S.start, k, { oneTrick: S.oneTrick }).turns])); const max = Math.max(...Object.values(options));
@@ -318,13 +364,13 @@
     const id = ROUTES[learn.route].stages[learn.si], W = STAGES[id], K = Cases.STAGE[id]; dropThumbs();
     document.body.classList.remove('doing'); drawLearnRail();
     const cents = SIDES.map(cent); view.stop();
-    Object.assign(view, { state: Cases.begin(id, cents), focus: null, arrow: null, marks: [], label: 'Front', letters: S.letters });
+    Object.assign(view, { state: Cases.begin(id, cents), glow: [], focus: null, arrow: null, marks: [], label: 'Front', letters: S.letters });
     view.look(CubeView.REST.yaw, tilt(UNDER[id]?.[0]), 0); view.draw(); $('now').innerHTML = '';
     aim('duo', id, cents, undefined, ['Start', 'Finish']);
     const card = (c, i) => `<button class="case" data-case="${i}"><canvas data-thumb="${i}" aria-hidden="true"></canvas><span>${rich(c.name)}</span></button>`;
     const list = Cases.list(id), groups = [...new Set(list.map(c => c.group))];
     $('body').innerHTML = `${kick()}<h2>${rich(W.title)}</h2><ol>${K.steps.map(x => `<li>${rich(x)}</li>`).join('')}</ol>
-      <div class="stack"><button data-act="example">Watch this stage</button></div>
+      <div class="stack"><button data-act="example">Step through it on an example</button></div>
       <h3>Which of these do you see?</h3>${['cross', 'direct', 'corners', 'middle', 'pairs'].includes(id) ? '<p class="soft">The side colours in the pictures are only examples.</p>' : ''}
       ${groups.map(g => { const cards = `<div class="cases">${list.map((c, i) => (c.group === g ? card(c, i) : '')).join('')}</div>`; return g ? `<details><summary><span>${rich(g)}</span></summary>${cards}</details>` : cards; }).join('')}
       ${snags(id)}
@@ -334,22 +380,24 @@
   const asStep = c => ({ moves: C.parse(c.alg).map(m => ({ m, kind: 'alg' })), reps: c.reps });
   function openCase(i) {
     pause(); const id = ROUTES[learn.route].stages[learn.si], c = Cases.list(id)[i]; dropThumbs();
-    learn.item = { ...c, ...asStep(c) }; ticks = []; let st = Cases.start(id, c, [0, 1, 2, 3, 4, 5].map(cent));
-    learn.item.moves.forEach((m, mi) => { ticks.push({ kind: 'move', si: 0, mi, step: learn.item, m: m.m, st }); st = C.apply(st, m.m); });
-    ticks.push({ kind: 'end', si: 0, st }); S.pos = 0; lastStep = null; document.body.classList.add('doing'); show(); $('body').scrollTop = 0;
+    learn.item = { ...c, ...asStep(c) }; ticks = []; let st = Cases.start(id, c, SIDES.map(cent));
+    const goal = C.applyAll(st, [...C.parse(c.alg), ...C.parse(c.rest || '')]), glow = (c.only || []).map(n => ({ piece: C.at(goal, n) })); // the pieces this picture is about
+    ticks.push({ kind: 'say', si: 0, step: learn.item, st, glow, say: c.under ? 'Hold your cube like this. The piece to look for is lit up, underneath.' : glow.length ? 'Hold your cube like this. The piece to look for is lit up.' : 'Hold your cube like this.' });
+    learn.item.moves.forEach((m, mi) => { ticks.push({ kind: 'move', si: 0, mi, step: learn.item, m: m.m, st, glow, say: TURN[m.m] }); st = C.apply(st, m.m); });
+    ticks.push({ kind: 'end', si: 0, st, glow }); S.pos = 0; lastStep = null; document.body.classList.add('doing'); show(); $('body').scrollTop = 0;
   }
   function drawCase() {
     const t = tick(), c = learn.item, K = Cases.STAGE[ROUTES[learn.route].stages[learn.si]], end = t.kind === 'end';
-    drawLearnRail(); drawTransport(t); $('scrub').setAttribute('aria-valuetext', `Turn ${S.pos} of ${ticks.length - 1}`); $('next').textContent = end ? 'Done' : 'Next turn';
-    $('now').innerHTML = end ? `<span>${rich(c.after || 'That’s the whole set of turns')}</span>` : nowMove(t.m, C.apply(t.st, t.m)[22]);
-    $('body').innerHTML = `${kick()}<h2>${rich(c.name)}</h2>${chips(c, 0, S.pos)}<p>${rich(c.when)}</p><p class="note">${rich(K.until)}</p>
+    drawLearnRail(); drawTransport(t); $('scrub').setAttribute('aria-valuetext', `Step ${S.pos + 1} of ${ticks.length}`); $('next').textContent = end ? 'Done' : t.kind === 'say' ? 'Next' : 'Show the turn';
+    if (end) tellTick(t, rich(c.after || 'That’s the whole set of turns')); else sayTick(t);
+    $('body').innerHTML = `${kick().replace('</p>', `${voiceButton()}</p>`)}<h2>${rich(c.name)}</h2>${chips(c)}<p>${rich(c.when)}</p><p class="note">${rich(K.until)}</p>
       <div class="row"><button data-learn="${learn.si}" class="${end ? 'go' : ''}">Look for the next one</button>${onward(false)}</div>`;
   }
   function startExample() {
     const { si, route } = learn; let r, i = 0; // a cube that has something to do in this stage
-    do r = C.randomState(SIDES.map(cent)); while (++i < 40 && !Solver.solve(r.state, route, { oneTrick: S.oneTrick }).stages[si].steps.length);
+    do r = C.randomState(SIDES.map(cent)); while (++i < 40 && !Solver.solve(r.state, route, { oneTrick: S.oneTrick }).stages[si].steps[0]?.moves.some(m => m.kind === 'setup'));
     learn.example = true; learn.item = null; document.body.classList.remove('doing'); dropThumbs();
-    Object.assign(S, { cube: r.state, start: r.state, scramble: r.scramble, route }); startPlay(); jump(ticks.findIndex(t => t.si === si && t.kind === 'move')); play();
+    Object.assign(S, { cube: r.state, start: r.state, scramble: r.scramble, route }); startPlay(); jump(ticks.findIndex(t => t.si === si));
   }
 
   // ---------- home ----------
@@ -365,7 +413,7 @@
       <div class="stack ways">${Object.entries(ROUTES).map(route).join('')}</div>
       <p>Stuck? Show me your cube’s colours and I’ll solve it from there.</p>
       <div class="row">${canResume ? '<button data-act="resume" class="go">Carry on solving my cube</button>' : ''}<button data-act="${part ? 'continue' : 'new'}" class="${part ? 'go' : ''}">${part ? 'Finish entering my cube' : 'Enter my cube'}</button><button data-act="practise">Practise on a scramble</button></div>`;
-    Object.assign(view, { state: C.solvedState(), focus: null, arrow: null, marks: [], label: '', letters: false }); view.look(CubeView.REST.yaw, CubeView.REST.pitch, 0); view.draw();
+    Object.assign(view, { state: C.solvedState(), glow: [], focus: null, arrow: null, marks: [], label: '', letters: false }); view.look(CubeView.REST.yaw, CubeView.REST.pitch, 0); view.draw();
     if (CubeView.calm.matches) { view.state = C.applyAll(C.solvedState(), "R U F' L"); view.draw(); return; }
     (async () => { const seq = "R U R' U' F' L F R2 U".split(' '), all = [...seq, ...C.invertAll(seq)]; for (let i = 0; me === demo && S.view === 'home'; i++) { await wait(260); if (me !== demo || S.view !== 'home') return; if (!(await view.play(all[i % all.length], 620))) return; } })();
   }
@@ -379,6 +427,7 @@
     blankface: () => { const f = FACE_ORDER[S.face]; for (let i = 0; i < 9; i++) if (i !== 4) S.cube[f * 9 + i] = null; problems = null; setFace(S.face); },
     fixed: () => { S.cube = problems.fixable.state.slice(); problems = null; S.scramble = null; routes(S.cube); },
     example: startExample,
+    voice: () => { S.voice = !S.voice; toldTick = null; if (!S.voice) hush(); show(); },
     steps: stepsSheet, lost: lostSheet, routes: () => routes(S.start),
     rescan: () => {
       // offer the expected position, held the way the entry screen asks for it
@@ -402,11 +451,14 @@
     else if (d.route) { S.route = d.route; const y = $('body').scrollTop; drawRoutes(); $('body').scrollTop = y; save(); }
     else if (d.set) { S[d.set] = d.v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); save(); }
   });
+  // iPhones and iPads only let a page speak later on if it has already spoken during a tap
+  if (synth) document.addEventListener('click', () => { if (S.voice) synth.speak(new SpeechSynthesisUtterance(' ')); }, { once: true, capture: true });
   document.addEventListener('change', e => {
     const k = e.target.dataset.toggle; if (!k) return; S[k] = e.target.checked; save();
+    if (k === 'voice') toldTick = null;
     if (S.view === 'edit') { if (k === 'unlocked' && !S.unlocked && S.cell === 4) S.cell = 0; drawEdit(); } else if (S.view === 'route') { const y = $('body').scrollTop; drawRoutes(); $('body').scrollTop = y; } else if (S.view === 'play' || learn?.item) show(); else if (learn) drawStage();
   });
-  $('next').onclick = () => { pause(); forward(); };
+  $('next').onclick = () => { pause(true); forward(); }; // the voice carries on while the turn it's describing happens
   $('prev').onclick = backward; $('nstep').onclick = nextStep; $('pstep').onclick = prevStep; $('play').onclick = play; $('menu').onclick = optionsSheet;
   $('scrub').oninput = e => jump(+e.target.value);
   $('behind').onclick = () => { if (back || view.moved) resetLook(); else { back = true; $('behind').textContent = 'Reset view'; view.look(CubeView.REST.yaw + Math.PI); } };

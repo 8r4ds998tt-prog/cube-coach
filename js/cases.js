@@ -56,7 +56,7 @@
       steps: [
         'Keep the {Y} centre on top. Pick one petal and hold it facing you.',
         'Look at that petal’s other colour, on the side of the cube. Turn the top until it’s above the centre of the same colour.',
-        'Turn that side twice. The petal swings down and lands next to the {W} centre underneath.',
+        'Hold that side facing you and turn it twice. The petal swings down and lands next to the {W} centre underneath.',
         'Do the same with the other three. The daisy disappears one petal at a time, and the cross appears underneath.',
       ],
       until: 'Do this for all four petals. You should finish with a {W} cross on the bottom, and each side should match its centre.',
@@ -117,7 +117,7 @@
     ycross: {
       steps: [
         'Look only at the four edges next to the {Y} centre. Ignore the corners.',
-        'If all four are {Y}, this stage is done. If not, turn the whole cube until it looks like one of the pictures.',
+        'If all four are {Y}, this stage is done. If not, turn the top until it looks like one of the pictures.',
         'Do the turns and look again. The dot turns into the L, the L into the line, and the line into the cross.',
       ],
       until: 'It’s the same six turns every time. From a dot you’ll do them three times, from an L twice, and from a line once.',
@@ -180,7 +180,7 @@
     eo: {
       steps: [
         'Look only at the four edges next to the {Y} centre. Ignore the corners.',
-        'If all four are {Y}, this stage is done. If not, turn the whole cube until it looks like one of the pictures, then do its turns.',
+        'If all four are {Y}, this stage is done. If not, turn the top until it looks like one of the pictures, then do its turns.',
       ],
       until: 'You’re done when there’s a {Y} cross on top.',
       list: [
@@ -220,6 +220,21 @@
       list: [...root.Solver.EPLL.map(([name, when, alg]) => ({ name, when, alg })), { name: 'Only the top needs turning', when: 'Turn the top until the sides match.', alg: 'U', after: 'Solved' }],
     },
   };
+  // the same instructions for the walkthrough, where the turns are shown and there are no pictures to pick from
+  const WALK = {
+    daisy: [2, 'Bring it up next to the {Y} centre, {W} side up. If there’s a petal in the way, turn the top first.'],
+    direct: [3, 'Do the turns that drop it in under its own centre. Then do the same for the other edges.'],
+    corners: [3, 'See which way its {W} sticker points, and do the turns for that. Then do the same for the other corners.'],
+    middle: [2, 'Look at the edge’s top sticker. It matches the centre on your left or on your right, and that tells you which way to send it.'],
+    ycross: [1, 'If all four are {Y}, this stage is done. If not, turn the top until the L or the line is the right way round.'],
+    yedges: [2, 'If not, stop when two match. Hold them at the back and the right, then do the turns.'],
+    pairs: [3, 'Do the turns that join the pair and slot it in. Then do the same for the other three pairs.'],
+    eo: [1, 'If all four are {Y}, this stage is done. If not, turn the top until the L or the line is the right way round, then do its turns.'],
+    co: [2, 'Turn the top until the pattern is the right way round, then do its turns.'],
+    cp: [2, 'If not, hold the matching side on the left and do the turns. If no side matches, hold the cube any way round.'],
+    ep: [2, 'Do the turns that move the last edges round.'],
+  };
+  const steps = (id, walking) => STAGE[id].steps.map((t, i) => (walking && WALK[id] && WALK[id][0] === i ? WALK[id][1] : t));
   const GROUP = { right: 'Corner on top, {W} facing right', front: 'Corner on top, {W} facing you', up: 'Corner on top, {W} facing up', corner: 'Corner already in the slot', edge: 'Edge already in the slot', both: 'Both in the slot, but wrong' };
   const AT = { UF: 'front', UR: 'right', UB: 'back', UL: 'left' }, FACE = { U: 'up', D: 'down', F: 'you', R: 'right' };
   let pairList = null;
@@ -237,5 +252,5 @@
   // what the cube looks like as a stage begins: the end of the one before, or a typical case where that shows more
   const BEFORE = { corners: 'cross', pairs: 'cross', middle: 'corners' }, TYPICAL = { cross: 1, ycross: 1, yedges: 0, yplace: 0, ytwist: 0, eo: 1, co: 0, cp: 0, ep: 0 };
   const begin = (id, cent) => (BEFORE[id] ? goal(BEFORE[id], cent) : id in TYPICAL ? start(id, list(id)[TYPICAL[id]], cent) : applyAll(C.solvedState(cent), "R U2 F' L D B2 R' F U L2 D' B R2 U'"));
-  root.Cases = { STAGE, list, goal, start, begin };
+  root.Cases = { STAGE, steps, list, goal, start, begin };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

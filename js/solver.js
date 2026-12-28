@@ -83,16 +83,18 @@
     const { W } = S;
     for (let guard = 0; !crossDone(S.st) && guard < 8; guard++) {
       const plans = [];
-      for (const spin of SPINS) for (const t of TURNS) {
-        const st = applyAll(applyAll(S.st, spin), t), [a, b] = at(st, 'UF');
-        if (a === W && b === faceCol(st, 'F')) plans.push({ spin, t, b, cost: (spin ? 0.6 : 0) + (t ? 1 : 0) });
+      // the order the instructions give: petal to the front, top round to its centre, then face it
+      for (const face of SPINS) for (const t of TURNS) for (const spin of SPINS) {
+        const s = applyAll(S.st, face); if (at(s, 'UF')[0] !== W || (spin && !t)) continue;
+        const b = at(s, 'UF')[1], st = applyAll(applyAll(s, t), spin);
+        if (C.same(at(st, 'UF'), [W, b]) && b === faceCol(st, 'F')) plans.push({ face, spin, t, b, cost: (face ? 0.6 : 0) + (spin ? 0.6 : 0) + (t ? 1 : 0) });
       }
       const p = min(plans, x => x.cost);
       S.step({
-        title: `Send the ${c(p.b)} petal down`, focus: [[W, p.b]], pieces: `edge ${EDGES_D.filter(n => home(S.st, n)).length + 1} of 4`,
+        title: `Send the ${c(p.b)} petal down`, focus: [[W, p.b]], pieces: `petal ${EDGES_D.filter(n => home(S.st, n)).length + 1} of 4`,
         text: `Look at the side of the petal, not the top. Its ${c(p.b)} sticker must sit directly above the ${c(p.b)} centre. When they match, turn that face twice and the petal lands on the bottom.`,
         note: p.t ? '' : 'This one is already lined up, so there’s no need to turn the top.',
-      }, [['setup', [...list(p.spin), ...list(p.t)]], ['alg', 'F2']]);
+      }, [['setup', [...list(p.face), ...list(p.t), ...list(p.spin)]], ['alg', 'F2']]);
     }
   }
 
@@ -172,13 +174,13 @@
           ? `Put the ${piece} at the top-front-right, directly above its home between the ${c(a)} and ${c(b)} centres. Then repeat R U R′ U′ until it drops in with ${c(W)} facing down. ${c(W)} ${facing} here, so it takes ${p.reps === 1 ? 'one round' : p.reps + ' rounds'}.`
           : `Put the ${piece} at the top-front-right, directly above its home between the ${c(a)} and ${c(b)} centres. ${c(W)} ${facing}, ${{ R: 'so three turns on the right slot it in.', F: 'so do the same thing from the front instead.', U: 'which is the awkward one: the first four turns tip it on its side, then the last three slot it in.' }[p.face]}`;
         S.step({ title: { R: 'Corner with white facing right', F: 'Corner with white facing you', U: 'Corner with white facing up' }[p.face].replace('white', c(W)), text, special: p.face === 'U', focus: [p.cols], pieces: `corner ${n + 1} of 4`, reps: p.reps > 1 ? p.reps : 0 },
-          [['setup', [...list(p.spin), ...list(p.t)]], ['alg', p.alg]]);
+          [['setup', [...list(p.t), ...list(p.spin)]], ['alg', p.alg]]);
       } else {
         const spin = SPINS.find(s => { const st = applyAll(S.st, s); return at(st, 'DFR').includes(W) && !home(st, 'DFR'); });
         const st = applyAll(S.st, spin), cols = at(st, 'DFR');
         const twisted = C.same(cols, [W, faceCol(st, 'F'), faceCol(st, 'R')]);
         S.step({
-          title: twisted ? 'Corner is home but twisted' : 'Corner is stuck in the wrong slot', special: true, focus: [cols], pieces: `corner ${n + 1} of 4`,
+          title: twisted ? 'Corner is home but twisted' : 'Corner is stuck in the wrong slot', special: true, out: true, focus: [cols], pieces: `corner ${n + 1} of 4`,
           text: `No ${c(W)} corners are left on top, but the bottom isn’t finished. This one is ${twisted ? 'in the right place with the wrong side down' : 'sitting in another corner’s home'}. Bring it up to the top and it becomes a normal case.`,
         }, [['setup', list(spin)], ['alg', "R U R'"]]);
       }
@@ -203,12 +205,12 @@
         S.step({
           title: `Edge goes to the ${dir}`, focus: [[p.u, p.f]], pieces: `edge ${n + 1} of 4`,
           text: `The ${c(p.f)}-${c(p.u)} edge has no ${c(Y)}, so it belongs in the middle row. Match its front sticker to the ${c(p.f)} centre. Its top sticker is ${c(p.u)}, and the ${c(p.u)} side is on your ${dir}. Turn the top away from there, then pair the edge with its corner and slot both in together.`,
-        }, [['setup', [...list(p.spin), ...list(p.t)]], ['alg', p.right ? RIGHT : LEFT]]);
+        }, [['setup', [...list(p.t), ...list(p.spin)]], ['alg', p.right ? RIGHT : LEFT]]);
       } else {
         const spin = SPINS.find(s => { const st = applyAll(S.st, s); return !home(st, 'FR') && !at(st, 'FR').includes(Y); });
         const st = applyAll(S.st, spin), cols = at(st, 'FR'), flipped = C.same(cols, [faceCol(st, 'F'), faceCol(st, 'R')]);
         S.step({
-          title: flipped ? 'Edge is home but flipped' : 'Edge is stuck in the wrong slot', special: true, focus: [cols], pieces: `edge ${n + 1} of 4`,
+          title: flipped ? 'Edge is home but flipped' : 'Edge is stuck in the wrong slot', special: true, out: true, focus: [cols], pieces: `edge ${n + 1} of 4`,
           text: `Every edge on top has ${c(Y)} on it, so there’s nothing to insert, yet the middle row isn’t finished. The ${c(cols[0])}-${c(cols[1])} edge is ${flipped ? 'in its own slot the wrong way round' : 'in another edge’s slot'}. Do the “goes to the right” turns once to knock it out to the top.`,
         }, [['setup', list(spin)], ['alg', RIGHT]]);
       }
@@ -365,7 +367,7 @@
       }
       const part = found.parts[0], st = applyAll(S.st, part.setup);
       S.step({
-        title: 'A piece is trapped in another slot', special: true, focus: [at(st, 'DFR'), at(st, 'FR')], pieces: `pair ${n + 1} of 4`,
+        title: 'A piece is trapped in another slot', special: true, out: true, focus: [at(st, 'DFR'), at(st, 'FR')], pieces: `pair ${n + 1} of 4`,
         text: 'None of the remaining pairs has both pieces within reach, because at least one is stuck in a slot that belongs to a different pair. Lift out what’s in this slot, then carry on as normal.',
       }, [['setup', part.setup], ['alg', part.alg]]);
     }
@@ -386,7 +388,7 @@
     if (good(S.st)) return;
     const hits = OLL.flatMap(([name, look, alg]) => TURNS.filter(t => good(applyAll(S.st, `${t} ${alg}`))).map(t => ({ name, look, alg, t })));
     const h = min(hits, x => parse(x.alg).length + (x.t ? 1 : 0));
-    S.step({ title: h.name, focus: S.topCorners(), text: `${h.look.replace('{Y}', c(Y))} These turns finish the whole ${c(Y)} face in one go.` }, [['setup', list(h.t)], ['alg', h.alg]]);
+    S.step({ title: h.name, look: h.look, focus: S.topCorners(), text: `${h.look.replace('{Y}', c(Y))} These turns finish the whole ${c(Y)} face in one go.` }, [['setup', list(h.t)], ['alg', h.alg]]);
   }
   const cornersOrdered = st => TURNS.some(t => CORN_U.every(n => home(applyAll(st, t), n)));
   function placeCorners(S) {

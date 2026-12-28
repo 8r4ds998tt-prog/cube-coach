@@ -1,0 +1,28 @@
+// node tests/lesson.test.js [cubes]  -- the step-by-step walkthrough: is every turn explained, in order, before it happens, and do the words match the cube?
+global.window = globalThis; ['cube', 'solver', 'words', 'cases', 'lesson'].forEach(f => require(`../js/${f}.js`));
+const { Cube: C, Solver, Cases, Lesson } = globalThis, N = +process.argv[2] || 300; let bad = 0, beats = 0, long = ''; const seen = {}, why = {};
+const fail = (k, x) => { bad++; if (!why[k]) why[k] = x; }, SPOT = { F: 'at the front', R: 'on the right', B: 'at the back', L: 'on the left' };
+for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) for (const oneTrick of route === 'daisy' ? [false, true] : [false]) {
+  let st = C.randomState().state;
+  for (const g of Solver.solve(st, route, { oneTrick }).stages) g.steps.forEach((x, xi) => {
+    const L = Lesson.beats(g.id, x, st, xi === 0), n = Cases.steps(g.id, true).length, tag = `${g.id}: ${x.title}`; let s = st;
+    if (L[0].m !== undefined) fail(tag + ': starts with a turn', L[0].say);
+    if (L.filter(b => b.m !== undefined).map(b => b.m).join() !== x.moves.map((_, k) => k).join()) fail(tag + ': turns missing or out of order', L);
+    for (const b of L) {
+      beats++; seen[g.id + b.at] = 1; const words = b.say.replace(/\{(\d|W|Y)\}/g, 'yellow'); if (words.length > long.length) long = words;
+      if (!(b.at >= 0 && b.at < n)) fail(tag + ': no such instruction', b); if (/undefined|NaN|\{[^WYF\d]|[A-Z]′/.test(b.say) || (/\{F\}/.test(b.say) && b.m === undefined)) fail(tag + ': bad words', b.say);
+      for (const q of b.glow) if (q.centre === undefined ? ![...C.EDGES, ...C.CORNERS].some(k => C.same(C.at(s, k), q.piece) && (q.col === undefined || q.piece.includes(q.col))) : ![4, 13, 22, 31, 40, 49].some(k => s[k] === q.centre)) fail(tag + ': lights up something that isn’t there', b);
+      if (g.id === 'cross') { // the stage people find hardest: check each claim against the cube
+        const o = x.focus[0].find(c => c !== 3), m = /centre\. It’s (.*?), so/.exec(b.say); if (m) { const f = 'FRBL'.split('').find(q => s[C.centre(q)] === o); if (m[1] !== SPOT[f]) fail('cross: wrong direction', b.say); }
+        if (/already matches/.test(b.say) && !(C.at(s, 'UF')[1] === o && s[22] === o)) fail('cross: does not match', b.say);
+        if (/two .* match/.test(b.say) && !['UF', 'UR', 'UB', 'UL'].some(k => C.same(C.at(s, k), [3, o]) && s[C.centre(k[1])] === o)) fail('cross: not lined up', b.say);
+        if (/^Look at the side/.test(b.say) && !C.same(C.at(s, 'UF'), [3, o])) fail('cross: petal is not at the front', b.say);
+      }
+      if (b.m !== undefined) s = C.apply(s, x.moves[b.m].m);
+    }
+    st = s;
+  });
+  if (!C.isSolved(st)) fail('not solved', route);
+}
+if (long.length > 135) fail('too long to read at a glance', long);
+console.log(bad ? why : `${beats} beats checked over ${N} cubes, longest ${long.length} letters, ${Object.keys(seen).length} instructions used`, bad ? `${bad} failures` : '0 failures'); process.exitCode = bad ? 1 : 0;

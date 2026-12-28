@@ -13,7 +13,7 @@
   class CubeView {
     constructor(canvas, palette, o = {}) {
       this.cv = canvas; this.g = canvas.getContext('2d'); this.pal = palette.map(p => hex(p.hex)); this.names = palette.map(p => p.name);
-      Object.assign(this, { state: C.solvedState(), yaw: REST.yaw, pitch: REST.pitch, focus: null, arrow: null, marks: [], turn: null, scale: 1, letters: false, label: '', shadow: true }, o);
+      Object.assign(this, { state: C.solvedState(), yaw: REST.yaw, pitch: REST.pitch, focus: null, arrow: null, marks: [], glow: [], turn: null, scale: 1, letters: false, label: '', shadow: true }, o);
       this.ro = new ResizeObserver(() => this.draw()); this.ro.observe(canvas);
       if (o.drag) this.bindDrag();
     }
@@ -89,8 +89,8 @@
       for (const L of slabs) this.slab(L, a, t && t.m.layers.includes(L[0]) && t.m.layers.includes(L[L.length - 1]) ? t.a : 0, eye);
       if (this.arrow && !t) this.drawArrow(this.arrow, eye);
       if (this.label && this.pitch > 0) {
-        const p = this.project([0, -1.95, 1.75]); g.fillStyle = getComputedStyle(this.cv).color; g.globalAlpha = Math.max(0, Math.min(1, Math.cos(this.yaw) * 2 - 0.4));
-        g.font = '600 13px ui-rounded, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(this.label, p[0], p[1] + 8); g.globalAlpha = 1;
+        const rear = Math.cos(this.yaw) < 0, p = this.project([0, -1.95, rear ? -1.75 : 1.75]); g.fillStyle = getComputedStyle(this.cv).color; g.globalAlpha = Math.max(0, Math.min(1, Math.abs(Math.cos(this.yaw)) * 2 - 0.4));
+        g.font = '600 13px ui-rounded, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(rear ? 'Back' : this.label, p[0], p[1] + 8); g.globalAlpha = 1;
       }
     }
     slab(L, axis, ang, eye) {
@@ -109,10 +109,30 @@
         g.fillStyle = inner ? '#2b2733' : '#16131c'; g.fill(); g.strokeStyle = g.fillStyle; g.lineWidth = this.unit * 0.09; g.lineJoin = 'round'; g.stroke();
         if (inner) continue;
         const light = N[1] < -0.7 ? 0.95 : 0.84 + 0.16 * Math.max(0, N[0] * 0.2 + N[1] * 0.8 + N[2] * 0.56); // white has to stay white from underneath
-        S.forEach((st, i) => { if (st.n === n && L.includes(st.p[axis])) this.sticker(st, i, R, light); });
+        const mine = S.map((st, i) => i).filter(i => S[i].n === n && L.includes(S[i].p[axis]));
+        mine.forEach(i => this.sticker(S[i], i, R, light)); mine.filter(i => this.glows(i)).forEach(i => this.sticker(S[i], i, R, light, true));
       }
     }
-    sticker(st, i, R, light) {
+    // glow lights up the colours being talked about: { piece: its colours, col: just that one of them } or { centre: colour }.
+    // It follows the pieces themselves, so they stay lit while they're turning.
+    glows(i) { return this.glow.some(q => (q.centre !== undefined ? S[i].i === 4 && this.state[i] === q.centre : S[i].i !== 4 && (q.col === undefined || this.state[i] === q.col) && C.same(q.piece, PIECE[i].map(k => this.state[k])))); }
+    // the view that shows most of what's lit up, staying as close as it can to the usual one
+    bestLook(yaw) {
+      const on = this.glow.map(q => S.map((_, i) => i).filter(i => { const all = this.glow; this.glow = [q]; const y = this.glows(i); this.glow = all; return y; }));
+      let best = null;
+      for (const [y, p] of [[yaw, REST.pitch], [-yaw, REST.pitch], [yaw, -0.5], [-yaw, -0.5], [yaw + Math.PI, REST.pitch], [Math.PI - yaw, REST.pitch], [yaw + Math.PI, -0.5], [Math.PI - yaw, -0.5]]) {
+        const e = [-Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)], n = on.filter(l => l.some(i => S[i].n[0] * e[0] + S[i].n[1] * e[1] + S[i].n[2] * e[2] > 0.3)).length;
+        if (!best || n > best.n) best = { n, y, p };
+      }
+      return [best.y, best.p];
+    }
+    pulse() {
+      if (!this.glow.length || reduce.matches) return;
+      const t0 = performance.now(), me = (this.beat = {});
+      const f = now => { if (this.beat !== me) return; const t = (now - t0) / 1500; this.swell = t < 1 ? Math.sin(t * Math.PI * 2) ** 2 : 0; if (!this.turn) this.draw(); if (t < 1) requestAnimationFrame(f); };
+      requestAnimationFrame(f);
+    }
+    sticker(st, i, R, light, glow) {
       const g = this.g, n = st.n, ax = n.findIndex(Boolean), u = (ax + 1) % 3, v = (ax + 2) % 3, h = 0.435, r = 0.13, pts = [];
       for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let k = 0; k <= 3; k++) {
         const a = (a0 + k / 3) * Math.PI / 2, q = st.p.slice(); q[ax] = n[ax] * H;
@@ -121,7 +141,9 @@
       const col = this.state[i], lit = !this.focus || st.i === 4 || this.focus.some(f => C.same(f, PIECE[i].map(k => this.state[k])));
       let rgb = col == null ? [120, 114, 132] : this.pal[col].map(x => x * light);
       if (!lit) rgb = mix(rgb, [34, 30, 42], 0.62);
-      this.path(pts); g.fillStyle = css(rgb); g.fill();
+      this.path(pts);
+      if (glow) { const w = 0.24 + 0.14 * (this.swell || 0); g.lineJoin = 'round'; for (const [k, c] of [[w + 0.1, '#16131c'], [w, '#fff'], [0.07, '#16131c']]) { g.lineWidth = this.unit * k; g.strokeStyle = c; g.stroke(); } }
+      g.fillStyle = css(rgb); g.fill();
       if (this.marks.includes(i)) { g.lineWidth = this.unit * 0.1; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = this.unit * 0.05; g.strokeStyle = '#16131c'; g.stroke(); }
       if (this.letters && col != null) {
         const q = st.p.slice(); q[ax] = n[ax] * H; const p = this.project(R(q));
@@ -131,7 +153,7 @@
     }
     // an arrow that wraps round the visible sides of the layer about to turn
     drawArrow(name, eye) {
-      const m = C.move(name), g = this.g, a = m.axis, lvl = m.layers.length === 3 ? 0 : m.layers[0], O = H + 0.07;
+      const m = C.move(name), g = this.g, a = m.axis, lvl = m.layers.length === 3 ? -0.5 : m.layers[0] * 0.5, O = H + 0.07; // along the gap beside the layer, so it doesn't hide the colours
       const ring = []; let n = a === 1 ? [0, 0, 1] : [0, 1, 0];
       for (let k = 0; k < 4; k++) { ring.push(n); n = C.rot(n, a, m.dir); }
       const vis = ring.map(q => q[0] * eye[0] + q[1] * eye[1] + q[2] * eye[2] > H + 0.6);

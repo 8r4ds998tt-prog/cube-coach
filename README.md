@@ -13,6 +13,7 @@ After an update, open the app twice: the first time fetches the new version, the
 - `js/solver.js` the three routes, stage by stage, with every special case
 - `js/words.js` stage descriptions, colours and turn names
 - `js/cases.js` the follow-along guide: every case in every stage, with a picture and its turns
+- `js/lesson.js` breaks each solving step into small beats that follow the stage's numbered instructions
 - `js/view.js` draws and animates the cube
 - `js/app.js` entering colours, choosing a route, the player
 - `sw.js`, `manifest.webmanifest`, `icons/` offline use and the Home Screen
@@ -21,4 +22,5 @@ After an update, open the app twice: the first time fetches the new version, the
 - `node tests/solver.test.js 5000` solves random and awkward cubes by every route and replays each result
 - `node tests/words.test.js` checks that the instructions match what the cube shows
 - `node tests/cases.test.js` checks every follow-along case looks the way it's described, that its turns work, and that each stage has its start and finish pictures
+- `node tests/lesson.test.js` checks every turn in the walkthrough is explained before it happens, and that the words match the cube
 - `node tests/serve.js` runs the app at http://localhost:5178

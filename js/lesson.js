@@ -1,0 +1,145 @@
+// Breaks each solving step into small beats that follow the stage's numbered instructions, one thing at a time.
+// A beat is { say, at, glow, m?, under? }: the words, which numbered instruction it belongs to, what to light up,
+// which of the step's moves it does (none if it's only something to look at), and whether to look from underneath.
+(function (root) {
+  const C = root.Cube, { at, centre, applyAll, same } = C, TURN = root.Words.TURN;
+  const UE = ['UF', 'UR', 'UB', 'UL'], UC = ['UFR', 'UFL', 'UBL', 'UBR'], c = n => `{${n}}`;
+  const col = (st, f) => st[centre(f)], home = (st, n) => at(st, n).every((x, i) => x === col(st, n[i]));
+  const SIDE = { F: 'at the front', R: 'on the right', B: 'at the back', L: 'on the left' };
+  const find = (st, slots, cols) => slots.find(n => same(at(st, n), cols));
+  const place = n => (n.length === 2 && 'UD'.includes(n[0]) ? `${n[0] === 'U' ? 'on top' : 'on the bottom'}, ${SIDE[n[1]]}` : n.length === 2 ? `in the middle row, at the ${n[0] === 'F' ? 'front' : 'back'}-${n[1] === 'R' ? 'right' : 'left'}` : '');
+  const P = (piece, c1) => ({ piece, col: c1 }), K = n => ({ centre: n });
+  const left = n => (n === 1 ? 'One more to go.' : `${['', '', 'Two', 'Three'][n]} more to go.`);
+
+  function beats(id, x, st0, first) {
+    const out = [], alg = x.moves.map((m, i) => ({ ...m, i })), states = [st0]; alg.forEach(m => states.push(C.apply(states[states.length - 1], m.m)));
+    const end = states[states.length - 1], W = col(st0, 'D'), Y = col(st0, 'U'), piece = x.focus && x.focus[0], k = +(/\d/.exec(x.pieces || '') || [0])[0];
+    const setup = alg.filter(m => m.kind === 'setup'), turns = alg.filter(m => m.kind === 'alg');
+    const say = (say, n, glow = [], more) => out.push({ say, at: n, glow, ...more }), go = (m, words, n, glow) => out.push({ say: words, at: n, glow: glow || [], m: m.i });
+    const isY = m => m.m[0] === 'y', each = (n, glow, last) => turns.forEach((m, i) => go(m, i === turns.length - 1 && last ? `${TURN[m.m]} ${last}` : TURN[m.m], n, glow));
+    const ready = setup.length ? states[setup.length] : st0; // just before the main turns
+
+    if (id === 'daisy') {
+      const o = piece.find(n => n !== W), n = find(st0, C.EDGES, piece), g = [P(piece)];
+      if (first) say('Hold the cube with the {Y} centre on top. You’re going to put four {W} petals round it.', 0, [K(Y)]);
+      say(`Find an edge with {W} on it. We’ll use the one with ${c(o)} on its other side. It’s ${place(n)}.`, 1, g);
+      setup.forEach(m => go(m, 'Turn the whole cube so that piece is at the front.', 1, g));
+      turns.forEach((m, i) => go(m, m.m[0] === 'U' ? 'There’s already a petal where this one will land. Turn the top to move it out of the way.' : `${TURN[m.m]} ${i === turns.length - 1 ? 'The piece goes to the top, {W} side up.' : 'The piece moves into the middle row.'}`, 2, g));
+      say(k < 4 ? `That’s a petal. ${left(4 - k)}` : 'That’s four petals, so the daisy is finished.', 3, k < 4 ? g : UE.map(s => P(at(end, s), W)));
+    } else if (id === 'cross') {
+      const o = piece.find(n => n !== W), n = find(st0, UE, piece), g = [P(piece)], u = setup.findIndex(m => !isY(m)), before = u < 0 ? setup : setup.slice(0, u), after = u < 0 ? [] : setup.slice(u);
+      say(`${first ? 'Keep the {Y} centre on top. ' : ''}Pick a petal. We’ll use this one, ${SIDE[n[1]]}.`, 0, g);
+      before.forEach(m => go(m, 'Turn the whole cube so the petal faces you.', 0, g));
+      const now = states[before.length], f = ['F', 'R', 'B', 'L'].find(q => col(now, q) === o);
+      say(`Look at the side of the petal, not the top. Its other colour is ${c(o)}.`, 1, [P(piece, o)]);
+      say(f === 'F' ? `The centre below it is ${c(o)} too, so this petal already matches.` : `Now find the ${c(o)} centre. It’s ${SIDE[f]}, so that’s where this petal has to go.`, 1, f === 'B' ? [K(o)] : [P(piece, o), K(o)]);
+      after.forEach(m => (isY(m) ? go(m, `The two ${c(o)} stickers match. Turn the whole cube so they face you.`, 2, [P(piece, o), K(o)])
+        : go(m, `Turn the top ${{ U: 'to the left', "U'": 'to the right', U2: 'half way round' }[m.m]}, so ${c(o)} is above ${c(o)}.`, 1, [P(piece), K(o)])));
+      go(turns[0], 'Turn the front twice. The petal swings down to the bottom.', 2, g);
+      say(k < 4 ? `Look underneath. The petal is next to the {W} centre now. ${left(4 - k)}` : 'Look underneath. All four petals are down, and they make a {W} cross.', 3, k < 4 ? [P(piece), K(W)] : [...['DF', 'DR', 'DB', 'DL'].map(s => P(at(end, s), W)), K(W)], { under: true });
+    } else if (id === 'direct') {
+      const o = piece.find(n => n !== W), n = find(ready, C.EDGES, piece), g = [P(piece)], wf = n[at(ready, n).indexOf(W)];
+      if (first) say('Keep the {Y} centre on top. The cross goes underneath, round the {W} centre.', 0, [K(Y)]);
+      say(`Find an edge with {W} on it. We’ll use this one. Its other colour is ${c(o)}.`, 1, g);
+      setup.forEach(m => go(m, `Turn the whole cube so the ${c(o)} centre faces you. The piece has to end up just below it.`, 1, [P(piece), K(o)]));
+      say(n === 'DF' ? 'It’s in the right place but flipped, so it has to come out and go back in the other way round.' : n[0] === 'D' ? `It’s on the bottom already, but it isn’t under the ${c(o)} centre. These turns move it round.`
+        : n[0] === 'U' ? (wf === 'U' ? `It’s on top with {W} facing up. Get it above the ${c(o)} centre, then swing it down.` : 'It’s on top, but {W} faces sideways. It has to go through the middle row so it doesn’t land flipped.')
+          : `It’s in the middle row. These turns drop it in under the ${c(o)} centre, {W} side down.`, n[0] === 'U' ? 2 : 3, [P(piece), K(o)]);
+      each(3, g);
+      say(k < 4 ? `Look underneath. It’s next to the {W} centre, and the ${c(o)} side matches. ${left(4 - k)}` : 'Look underneath. That’s the whole {W} cross.', 3, k < 4 ? [P(piece), K(W)] : ['DF', 'DR', 'DB', 'DL'].map(s => P(at(end, s), W)), { under: true });
+    } else if (id === 'corners') {
+      const g = [P(piece)], [a, b] = piece.filter(n => n !== W);
+      if (x.out) {
+        say('There are no {W} corners left on top, but the bottom isn’t finished. This corner is stuck there.', 0, g);
+        setup.forEach(m => go(m, 'Turn the whole cube so the stuck corner is at the front-right.', 2, g));
+        say('Three turns lift it out to the top.', 3, g); each(3, g); say('It’s on top now, so it can go in the normal way.', 3, g);
+      } else {
+        const wf = 'UFR'[at(ready, 'UFR').indexOf(W)];
+        say('Find a corner in the top layer with {W} on it. We’ll use this one.', 0, g);
+        say(`Its other two colours are ${c(a)} and ${c(b)}, so it belongs between those two centres.`, 1, [P(piece), K(a), K(b)]);
+        setup.forEach(m => (isY(m) ? go(m, 'Turn the whole cube so the corner is at the front-right.', 2, g) : go(m, 'Turn the top until the corner is above its place, between those two centres.', 1, [P(piece), K(a), K(b)])));
+        say(`Its {W} sticker ${{ R: 'faces right', F: 'faces you', U: 'faces up' }[wf]}. ${x.reps ? `Do the same four turns ${x.reps} times.` : { R: 'Three turns slot it in.', F: 'Three turns from the front slot it in.', U: 'Tip it on its side first, then slot it in.' }[wf]}`, 3, [P(piece, W)]);
+        each(3, g);
+        say(`Look underneath. ${k < 4 ? `The corner is in. ${left(4 - k)}` : 'The whole {W} side is done.'}`, 3, g, { under: true });
+      }
+    } else if (id === 'middle') {
+      const g = [P(piece)];
+      if (x.out) {
+        say('Every edge on top has {Y} on it, but the middle row isn’t finished. This edge is stuck there.', 0, g);
+        setup.forEach(m => go(m, 'Turn the whole cube so the stuck edge is at the front-right.', 1, g));
+        say('These eight turns knock it out to the top.', 2, g); each(2, g); say('It’s on top now, so it can go in the normal way.', 3, g);
+      } else {
+        const [u, f] = piece, dir = col(ready, 'R') === u ? 'right' : 'left';
+        say(`Find an edge on top with no {Y} on it. This one is ${c(f)} and ${c(u)}.`, 0, g);
+        say(`The colour on its side is ${c(f)}, so it has to go above the ${c(f)} centre.`, 1, [P(piece, f), K(f)]);
+        setup.forEach(m => go(m, isY(m) ? `Turn the whole cube so ${c(f)} faces you.` : 'Turn the top until the two match.', 1, [P(piece, f), K(f)]));
+        say(`The colour on top is ${c(u)}. The ${c(u)} centre is on your ${dir}, so these eight turns take the edge to the ${dir}.`, 2, [P(piece, u), K(u)]);
+        each(2, g); say(k < 4 ? `The edge is in. ${left(4 - k)}` : 'The middle row is full, so the bottom two layers are done.', 3, g);
+      }
+    } else if (id === 'ycross' || id === 'eo') {
+      const lit = st => UE.filter(n => at(st, n)[0] === Y).map(n => P(at(st, n), Y)), n = lit(st0).length, last = id === 'eo' ? 1 : 2, z = lit(end), row = st => at(st, 'UF')[0] === at(st, 'UB')[0], shape = row(st0) ? 'line' : 'L';
+      say(!n ? 'Look at the edges next to the {Y} centre. None of them are {Y}, so this is the dot.' : `Look at the edges next to the {Y} centre. Two of them are {Y}, and they make ${shape === 'L' ? 'an L' : 'a line'}.`, 0, [...lit(st0), K(Y)]);
+      setup.forEach(m => go(m, shape === 'L' ? 'Turn the top until the two {Y} edges are at the back and the left.' : 'Turn the top until the line runs from left to right.', 1, [...lit(st0), K(Y)]));
+      say(`Do these six turns${!n ? '. You can hold the cube any way round.' : '.'}`, last, [...lit(ready), K(Y)]); each(last, []);
+      say(z.length === 4 ? 'That’s the {Y} cross.' : `Now you have ${row(end) ? 'a line' : 'an L'}. Do the same again.`, last, [...z, K(Y)]);
+    } else if (id === 'yedges') {
+      const ok = st => UE.filter(n => home(st, n)).flatMap(n => [P(at(st, n), at(st, n)[1]), K(at(st, n)[1])]), us = setup.filter(m => !isY(m)).length, all = !turns.length, opp = !all && !!x.special;
+      say(first ? 'Look at the side stickers of the {Y} cross. Each one has to match the centre below it.' : 'Look at the side stickers of the cross again.', 0, UE.map(n => P(at(st0, n), at(st0, n)[1])));
+      setup.filter(m => !isY(m)).forEach(m => go(m, all ? 'Turn the top until all four match.' : opp ? 'Turn the top until two match. Here, only two opposite each other can.' : 'Turn the top until two neighbours match.', all ? 1 : 0, ok(states[us])));
+      if (!all) say(opp ? 'These two match, but they’re opposite each other. Do the turns once from here.' : 'These two match, and they’re next to each other.', 2, ok(states[us]));
+      setup.filter(isY).forEach(m => go(m, 'Turn the whole cube so the two that match are at the back and the right.', 2, ok(states[us])));
+      each(2, []); say(UE.every(n => home(end, n)) ? 'All four sides match now.' : 'Now two neighbours can match, so do it once more.', all ? 1 : 2, ok(end));
+    } else if (id === 'yplace') {
+      const good = st => UC.filter(n => same(at(st, n), [...n].map(f => col(st, f)))), a = good(st0)[0], z = good(end).length;
+      if (first) say('From here on, don’t turn the top on its own, or the sides you’ve matched will move.', 0);
+      say(a ? 'This corner has the same three colours as the sides it touches. It’s in place, even if it’s twisted.' : 'No corner has the same three colours as the sides it touches, so none are in place yet.', 1, a ? [P(at(st0, a)), ...[...a].map(f => K(col(st0, f)))] : UC.map(n => P(at(st0, n))));
+      const g = a ? [P(at(st0, a))] : [];
+      setup.forEach(m => go(m, 'Turn the whole cube so that corner is at the front-right.', 2, g));
+      say(a ? 'Keep it at the front-right. These eight turns move the other three corners round.' : 'Hold the cube any way round and do these eight turns.', a ? 3 : 2, g); each(3, g);
+      say(z === 4 ? 'Every corner is in its own place now.' : a ? 'Not there yet, so do exactly the same again.' : 'One corner is in place now.', 3, good(end).map(n => P(at(end, n))));
+    } else if (id === 'ytwist' && piece) {
+      const g = [P(piece, Y)], w = P(piece);
+      say(first ? 'This corner doesn’t have {Y} on top, so it needs twisting.' : 'This is the next corner to twist.', first ? 0 : 2, [w]);
+      setup.forEach(m => go(m, isY(m) ? 'Turn the whole cube so the corner is at the front-right. From now on, keep this side facing you.' : 'Turn only the top, to bring that corner to the front-right.', isY(m) ? 0 : 2, [w]));
+      say(`Do the same four turns ${x.reps} times. ${first ? 'The rest of the cube will look scrambled, but it comes back.' : ''}`.trim(), 1, g);
+      turns.forEach((m, i) => go(m, `${i % 4 ? '' : `Round ${i / 4 + 1} of ${x.reps}. `}${TURN[m.m]}`, 1, g));
+      say(UC.every(n => at(end, n)[0] === Y) ? '{Y} is on top of every corner now.' : '{Y} is on top, so this corner is done. Leave the lower layers as they are.', 3, g);
+    } else if (id === 'pairs') {
+      const g = x.focus.map(q => P(q));
+      if (x.out) {
+        say('Each pair left has a piece stuck in the wrong slot. Lift out what’s in this slot first.', 0, g);
+        setup.forEach(m => go(m, isY(m) ? 'Turn the whole cube so that slot is at the front-right.' : 'Turn the top first, so nothing useful gets knocked away.', isY(m) ? 1 : 2, g));
+        each(3, g); say('Now look for a pair again.', 3, []);
+      } else {
+        const [a, b] = x.focus[1], inC = same(at(ready, 'DFR'), x.focus[0]), inE = same(at(ready, 'FR'), x.focus[1]);
+        say(`The next pair is this {W} corner and this ${c(a)}-${c(b)} edge.`, 0, g);
+        setup.forEach(m => go(m, `Turn the whole cube so their slot, between ${c(a)} and ${c(b)}, is at the front-right.`, 1, [...g, K(a), K(b)]));
+        say(inC && inE ? 'Both pieces are in their slot, but turned wrongly. Take them out, join them up and put them back.' : inC ? 'The corner is already in the slot. Lift it out to meet the edge, then slot them in together.' : inE ? 'The edge is already in the slot. Lift it out to meet the corner, then slot them in together.'
+          : x.moves.length - setup.length <= 4 ? 'They’re ready to go. Open the slot, let the pair drop in, and close it.' : 'The first few turns join them up as a pair. The last three put them in the slot.', 2, g);
+        each(3, g); say(k < 4 ? `The pair is in. ${left(4 - k)}` : 'All four pairs are in, so the bottom two layers are done.', 3, g);
+      }
+    } else if (id === 'co') {
+      const lit = st => UC.filter(n => at(st, n)[0] === Y).map(n => P(at(st, n), Y)), n = lit(st0).length;
+      say(`Count the corners with {Y} on top. There ${n === 1 ? 'is one' : `are ${n ? 'two' : 'none'}`}. This pattern is called ${/ (shape|tie)$/.test(x.title) ? 'the ' : ''}${x.title}.`, 1, lit(st0));
+      setup.forEach(m => go(m, 'Turn the top until it matches the pattern.', 2, lit(st0)));
+      say(x.look, 2, lit(ready)); each(2, []); say('The whole top is {Y} now.', 2, lit(end));
+    } else if (id === 'cp') {
+      const pair = !x.special;
+      say(pair ? 'Look at the two top corner stickers on each side. On one side they’re the same colour.' : 'Look at the two top corner stickers on each side. No side has two the same.', 0, pair ? ['UBL', 'UFL'].map(n => P(at(ready, n), at(ready, n)[2])) : UC.map(n => P(at(st0, n))));
+      setup.forEach(m => go(m, 'Turn the top until the matching side is on the left.', 2, ['UBL', 'UFL'].map(n => P(at(ready, n), at(ready, n)[2]))));
+      say(pair ? 'These turns swap the two corners on the right.' : 'These turns swap two corners that are diagonal from each other. You can hold the cube any way round.', 2, (pair ? ['UFR', 'UBR'] : UC).map(n => P(at(ready, n)))); each(2, []);
+      say('The corners are in order now.', 2, UC.map(n => P(at(end, n))));
+    } else if (id === 'ep' && turns.length) {
+      const one = /^Three/.test(x.title), back = ['UBL', 'UB', 'UBR'].map(n => P(at(ready, n), at(ready, n)[1])), rest = UE.filter(n => !one || n !== 'UB').map(n => P(at(ready, n), at(ready, n)[1]));
+      say(one ? 'Look for a side that’s completely finished. This time there is one.' : 'Look for a side that’s completely finished. This time there isn’t one.', 1, one ? back : rest);
+      setup.forEach(m => go(m, one ? 'Turn the top until the finished side is at the back.' : 'Turn the top so the edges are lined up for the turns.', 1, one ? back : rest));
+      say(one ? `The other three edges have to move round, ${/anti/.test(x.title) ? 'anticlockwise' : 'clockwise'}.` : /^Opp/.test(x.title) ? 'Each edge has to swap with the one opposite.' : 'Each edge has to swap with the one next to it.', 2, rest);
+      each(2, []); say('The edges are in order now.', 2, UE.map(n => P(at(end, n), at(end, n)[1])));
+    } else { // the last turn of the top, in either route
+      const n = id === 'ep' ? 2 : 3; say('Everything is in order. Only the top still needs turning.', n);
+      alg.forEach(m => go(m, 'Turn the top until the sides match.', n));
+    }
+    return out;
+  }
+  root.Lesson = { beats };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
