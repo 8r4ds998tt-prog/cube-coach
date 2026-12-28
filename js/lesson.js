@@ -50,10 +50,12 @@
     } else if (id === 'corners') {
       const g = [P(piece)], [a, b] = piece.filter(n => n !== W);
       if (x.out) {
-        const own = same([W, col(ready, 'F'), col(ready, 'R')], piece);
+        const f = col(ready, 'F'), r = col(ready, 'R'), own = same([W, f, r], piece), here = [...g, K(f), K(r)];
         say('Look at the four corners on top. None of them have {W} on them, but the {W} side isn’t finished.', 0, UC.map(n => P(at(st0, n))));
-        say(`That means one is stuck on the bottom. This one is ${own ? 'in its own place, but it’s twisted' : 'in the wrong place'}.`, 0, g);
-        setup.forEach(m => go(m, 'Turn the whole cube so the stuck corner is at the front-right, on the bottom.', 0, g));
+        say('So at least one corner on the bottom is wrong. Here’s one.', 0, g);
+        setup.forEach(m => go(m, 'Turn the whole cube so that corner is at the front-right, on the bottom. Now you can see what’s wrong with it.', 0, g));
+        say(own ? `It’s between its own two sides, ${c(f)} and ${c(r)}. But {W} should face down, and here it ${at(ready, 'DFR')[1] === W ? 'faces you' : 'faces right'}.` : `Its other two colours are ${c(a)} and ${c(b)}, but it’s between the ${c(f)} side and the ${c(r)} side.`, 0, here);
+        say(own ? 'So it’s in its own place, but twisted. You can’t twist it where it is, so take it out and put it back in.' : 'So it belongs in a different corner. Take it out first, then put it where it belongs.', 0, here);
         say('Three turns lift it out. Another corner drops into its place, and that’s fine.', 0, g);
         turns.forEach((m, i) => go(m, `${TURN[m.m]} ${['The corner comes up to the top.', 'The corner swings out of the way.', 'The corner stays on top.'][i]}`, 0, g));
         say('The corner is on top now, with {W} on it. Start again from the first instruction and put it in the normal way.', 0, g);
@@ -73,10 +75,12 @@
     } else if (id === 'middle') {
       const g = [P(piece)];
       if (x.out) {
-        const own = same([col(ready, 'F'), col(ready, 'R')], piece);
+        const f = col(ready, 'F'), r = col(ready, 'R'), own = same([f, r], piece), [sf, sr] = at(ready, 'FR'), here = [...g, K(f), K(r)];
         say('Look at the four edges on top. They all have {Y} on them, but the middle row isn’t finished.', 0, UE.map(n => P(at(st0, n))));
-        say(`That means one is stuck in the middle row. This one is ${own ? 'in its own place, but it’s flipped' : 'in the wrong place'}.`, 0, g);
-        setup.forEach(m => go(m, 'Turn the whole cube so the stuck edge is at the front-right.', 0, g));
+        say('So at least one edge in the middle row is wrong. Here’s one.', 0, g);
+        setup.forEach(m => go(m, 'Turn the whole cube so that edge is at the front-right. Now you can see both of its stickers.', 0, g));
+        say(own ? `Its ${c(sf)} sticker is on the ${c(f)} side, and its ${c(sr)} sticker is on the ${c(r)} side.` : `This edge is ${c(sf)} and ${c(sr)}, but it’s between the ${c(f)} side and the ${c(r)} side.`, 0, here);
+        say(own ? 'So it’s in its own place, but the wrong way round. You can’t flip it where it is, so take it out and put it back in.' : 'So it belongs somewhere else in the middle row. Take it out first, then put it where it belongs.', 0, here);
         say('Use the turns that send an edge to the right. They put another edge in there and knock this one out.', 0, g);
         each(0, g); say('The edge is on top now. Start again from the first instruction and put it in the normal way.', 0, g);
       } else {

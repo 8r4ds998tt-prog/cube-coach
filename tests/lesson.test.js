@@ -1,6 +1,6 @@
 // node tests/lesson.test.js [cubes]  -- the step-by-step walkthrough: is every turn explained, in order, before it happens, and do the words match the cube?
 global.window = globalThis; ['cube', 'solver', 'words', 'cases', 'lesson'].forEach(f => require(`../js/${f}.js`));
-const { Cube: C, Solver, Cases, Lesson } = globalThis, N = +process.argv[2] || 300; let bad = 0, beats = 0, long = ''; const seen = {}, why = {};
+const { Cube: C, Solver, Cases, Lesson } = globalThis, N = +process.argv[2] || 300; let bad = 0, beats = 0, long = ''; const seen = {}, why = {}, told = {};
 const fail = (k, x) => { bad++; if (!why[k]) why[k] = x; }, SPOT = { F: 'at the front', R: 'on the right', B: 'at the back', L: 'on the left' };
 for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) for (const oneTrick of route === 'daisy' ? [false, true] : [false]) {
   let st = C.randomState().state;
@@ -21,7 +21,17 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
       if (x.out && g.id !== 'pairs') { // a stuck piece: is it where the words say, before and after it's lifted out?
         const p = x.focus[0], T = g.id === 'corners' ? ['UFR', 'UFL', 'UBL', 'UBR'] : ['UF', 'UR', 'UB', 'UL'], low = g.id === 'corners' ? 'DFR' : 'FR', up = T.some(k => C.same(C.at(s, k), p));
         if (/^Look at the four/.test(b.say) && !T.every(k => (g.id === 'corners' ? !C.at(s, k).includes(3) : C.at(s, k).includes(0)))) fail(tag + ': top is not as described', b.say);
-        if (/its own place/.test(b.say) !== (/^That means/.test(b.say) && ['DFR', 'DFL', 'DBL', 'DBR', 'FR', 'FL', 'BR', 'BL'].some(k => C.same(C.at(s, k), p) && C.same([...k].map(f => s[C.centre(f)]), p)))) fail(tag + ': wrong about its place', b.say);
+        const here = C.at(s, low), sides = [...low].map(f => s[C.centre(f)]), own = C.same(sides, p), nums = [...b.say.matchAll(/\{(\d)\}/g)].map(q => +q[1]), F = s[C.centre('F')], R = s[C.centre('R')];
+        if (/^So at least one/.test(b.say) && !['DFR', 'DFL', 'DBL', 'DBR', 'FR', 'FL', 'BR', 'BL'].some(k => C.same(C.at(s, k), p) && [...k].some((f, i) => C.at(s, k)[i] !== s[C.centre(f)]))) fail(tag + ': that piece is fine', b.say);
+        const claim = /^(It’s between|Its other two|Its \{|This edge is|So it)/.exec(b.say);
+        if (claim) {
+          told[`${g.id} ${own ? 'own' : 'wrong'} ${claim[1]}`] = 1;
+          if (!C.same(here, p) || here.every((x, i) => x === sides[i])) fail(tag + ': explained before it can be seen', b.say);
+          if (/^It’s between/.test(b.say) && !(own && nums[0] === F && nums[1] === R && here[/faces you/.test(b.say) ? 1 : 2] === 3)) fail(tag + ': wrong about the twist', b.say);
+          if (/^Its \{/.test(b.say) && !(own && nums.join() === [here[0], F, here[1], R].join() && here[0] === R && here[1] === F)) fail(tag + ': wrong about the flip', b.say);
+          if (/^(Its other two|This edge is)/.test(b.say) && !(!own && C.same(nums.slice(0, 2), p.filter(x => x !== 3)) && nums[2] === F && nums[3] === R)) fail(tag + ': wrong about where it is', b.say);
+          if (/its own place/.test(b.say) !== (own && /^So it/.test(b.say)) || /belongs/.test(b.say) && own) fail(tag + ': wrong about its place', b.say);
+        }
         if (/^Three turns|^Use the turns/.test(b.say) && !C.same(C.at(s, low), p)) fail(tag + ': not at the front-right', b.say);
         if (/stays on top/.test(b.say) && !up || /is on top now/.test(b.say) && !up || /swings out/.test(b.say) && !C.same(C.at(s, 'UFR'), p)) fail(tag + ': not lifted out', b.say);
       }
@@ -39,5 +49,6 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
   if (!C.isSolved(st)) fail('not solved', route);
 }
 const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'); if (/cube-coach-(\d+)/.exec(read('sw.js'))[1] !== /VERSION = (\d+)/.exec(read('js/app.js'))[1]) fail('version numbers differ', 'sw.js and js/app.js');
+if (N >= 100 && Object.keys(told).length < 8) fail('some stuck-piece explanations never came up', Object.keys(told));
 if (long.length > 135) fail('too long to read at a glance', long);
 console.log(bad ? why : `${beats} beats checked over ${N} cubes, longest ${long.length} letters, ${Object.keys(seen).length} instructions used`, bad ? `${bad} failures` : '0 failures'); process.exitCode = bad ? 1 : 0;
