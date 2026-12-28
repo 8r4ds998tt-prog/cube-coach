@@ -20,5 +20,5 @@ After an update, open the app twice: the first time fetches the new version, the
 ## Tests
 - `node tests/solver.test.js 5000` solves random and awkward cubes by every route and replays each result
 - `node tests/words.test.js` checks that the instructions match what the cube shows
-- `node tests/cases.test.js` checks every follow-along case looks the way it's described and that its turns work
+- `node tests/cases.test.js` checks every follow-along case looks the way it's described, that its turns work, and that each stage has its start and finish pictures
 - `node tests/serve.js` runs the app at http://localhost:5178

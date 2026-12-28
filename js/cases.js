@@ -22,15 +22,27 @@
     put(UC); if (id === 'yplace') { const [u, f, r] = slot.UFR; [g[u], g[f], g[r]] = [g[f], g[r], g[u]]; }
     return g;
   }
-  const start = (id, c, cent) => applyAll(goal(id, cent, c.only), invertAll([...parse(c.alg), ...parse(c.rest || '')]));
+  // `petals` adds the rest of the daisy to a picture: which side colour the petal in each place has.
+  function start(id, c, cent) {
+    const seq = [...parse(c.alg), ...parse(c.rest || '')], bare = C.STICKERS.map(s => (s.i === 4 ? s.f : null)), turned = applyAll(bare, seq);
+    const s = applyAll(goal(id, cent.map((_, f) => cent[turned[f * 9 + 4]]), c.only), invertAll(seq));
+    for (const n in c.petals || {}) { s[slot[n][0]] = cent[3]; s[slot[n][1]] = cent[c.petals[n]]; }
+    return s;
+  }
 
   const LINE = "F R U R' U' F'", ELL = "F U R U' R' F'", SUNE = "R U R' U R U2 R'", PLACE = "U R U' L' U R' U' L", RIGHT = "U R U' R' U' F' U F", LEFT = "U' L' U L U F U' F'", TWIST = "R' D' R D";
   const times = n => Array(n).fill(TWIST).join(' ');
+  const DOWN = 'Seen from underneath: that petal is now part of the cross';
   const AGAIN = 'Now it’s one of the other pictures';
 
   const STAGE = {
     daisy: {
-      hint: 'Pick any {W} edge that isn’t a petal yet and turn the whole cube until it’s at the front. If a petal is already where the new one will land, turn the top first to move it away.',
+      steps: [
+        'Hold the cube with the {Y} centre on top.',
+        'Find an edge with {W} on it. Edges are the pieces with two colours. Turn the whole cube until that edge is at the front.',
+        'Find the picture below that looks like yours, and do its turns. If there’s already a petal where the new one will land, turn the top first to move it away.',
+        'Do the same until there are four petals. Ignore every other sticker for now.',
+      ],
       until: 'Do this for one edge at a time until there are four petals.',
       list: [
         { name: 'Middle row, on the right', when: '{W} faces you, on the right. One turn of the right side lifts it up.', alg: 'R', only: ['UR'] },
@@ -41,15 +53,27 @@
       ],
     },
     cross: {
-      hint: 'Pick a petal and hold the cube so it’s at the front. Look at its side sticker, and compare it with the centre below.',
+      steps: [
+        'Keep the {Y} centre on top. Pick one petal and hold it facing you.',
+        'Look at that petal’s other colour, on the side of the cube. Turn the top until it’s above the centre of the same colour.',
+        'Turn that side twice. The petal swings down and lands next to the {W} centre underneath.',
+        'Do the same with the other three. The daisy disappears one petal at a time, and the cross appears underneath.',
+      ],
       until: 'Do this for all four petals. You should finish with a {W} cross on the bottom, and each side should match its centre.',
       list: [
-        { name: 'The side matches the centre', when: 'Turn the front twice and the petal lands on the bottom.', alg: 'F2', only: ['DF'] },
-        { name: 'The side doesn’t match', when: 'Turn the top until the petal’s side sticker is above the centre of its own colour. Then turn the cube so that side faces you. It might take more than the one turn shown.', alg: 'U', rest: 'F2', only: ['DF'], after: 'Matched, so it’s ready to send down' },
+        { name: 'It matches the centre below', when: 'The petal is already above its own colour. Turn the front twice and it lands on the bottom.', alg: 'F2', only: ['DF'], petals: { UR: 5, UB: 4, UL: 1 }, after: DOWN },
+        { name: 'Its colour is on the right', when: 'Turn the top to carry the petal round to the right. Then turn the whole cube so that side faces you, and send the petal down.', alg: "U' y F2", only: ['DF'], petals: { UR: 2, UB: 4, UL: 5 }, after: DOWN },
+        { name: 'Its colour is on the left', when: 'Turn the top to carry the petal round to the left. Then turn the whole cube so that side faces you, and send the petal down.', alg: "U y' F2", only: ['DF'], petals: { UR: 5, UB: 2, UL: 1 }, after: DOWN },
+        { name: 'Its colour is at the back', when: 'Turn the top half way to carry the petal to the back. Then turn the whole cube round so that side faces you, and send the petal down.', alg: 'U2 y2 F2', only: ['DF'], petals: { UR: 4, UB: 2, UL: 1 }, after: DOWN },
       ],
     },
     direct: {
-      hint: 'Pick a {W} edge and find its other colour. If it’s on top, turn the top until it’s above the centre of that colour, and hold that side towards you.',
+      steps: [
+        'Keep the {Y} centre on top. You’re building the cross underneath, round the {W} centre.',
+        'Find an edge with {W} on it and look at its other colour. Hold the centre of that other colour towards you.',
+        'If the edge is on top, turn the top until it’s above that centre.',
+        'Find the picture below that looks like yours, and do its turns. Then do the same for the other edges.',
+      ],
       until: 'Do this for one edge at a time until the {W} cross is on the bottom and each side matches its centre.',
       list: [
         { name: 'On top, {W} facing up', when: 'It’s above its own centre with {W} up. Half a turn of the front takes it home.', alg: 'F2', only: ['DF'] },
@@ -62,7 +86,12 @@
       ],
     },
     corners: {
-      hint: 'Find a corner on top with {W} on it. Turn the top until it’s between the two centres that match its other colours, and hold that corner at the front-right.',
+      steps: [
+        'Keep the {Y} centre on top. Find a corner in the top layer with {W} on it.',
+        'Look at its other two colours. Turn the top until the corner is between the centres of those two colours.',
+        'Turn the whole cube until that corner is at the front-right.',
+        'See which way its {W} sticker points and pick that picture. Then do the same for the other corners.',
+      ],
       until: 'Do this for all four corners, until the whole bottom layer is done.',
       list: [
         { name: '{W} faces right', when: 'Three turns slot it straight in.', alg: "R U R'", only: ['DFR'] },
@@ -72,7 +101,12 @@
       ],
     },
     middle: {
-      hint: 'Find an edge on top with no {Y} on it. Turn the top until its side sticker matches the centre below, and hold that side towards you. Its top sticker tells you which way it goes.',
+      steps: [
+        'Find an edge on top with no {Y} on it.',
+        'Turn the top until the edge’s side sticker matches the centre below it. Hold that side towards you.',
+        'Look at the edge’s top sticker. It matches the centre on your left or on your right, and that tells you which picture to use.',
+        'Do the same until the middle row is full.',
+      ],
       until: 'Do this for all four edges, until the bottom two layers are done.',
       list: [
         { name: 'Top colour is on your right', when: 'The edge’s top sticker matches the centre on your right.', alg: RIGHT, only: ['FR'] },
@@ -81,7 +115,11 @@
       ],
     },
     ycross: {
-      hint: 'Look at the {Y} edges on top and ignore the corners. If all four are already {Y}, this stage is done.',
+      steps: [
+        'Look only at the four edges next to the {Y} centre. Ignore the corners.',
+        'If all four are {Y}, this stage is done. If not, turn the whole cube until it looks like one of the pictures.',
+        'Do the turns and look again. The dot turns into the L, the L into the line, and the line into the cross.',
+      ],
       until: 'It’s the same six turns every time. From a dot you’ll do them three times, from an L twice, and from a line once.',
       list: [
         { name: 'Dot', when: 'Only the centre is {Y}. Hold the cube any way round.', alg: LINE, rest: `U2 ${LINE} ${LINE}`, after: 'Now find the L shape' },
@@ -90,7 +128,11 @@
       ],
     },
     yedges: {
-      hint: 'Turn the top slowly and count how many of its side stickers match the centres below. You can always get either two or four.',
+      steps: [
+        'Turn the top slowly. Count how many side stickers of the {Y} cross match the centres below them.',
+        'If you can get all four to match, this stage is done.',
+        'If not, stop when two match. Turn the whole cube so they’re where the picture says, then do the turns.',
+      ],
       until: 'You’re done when all four side stickers match.',
       list: [
         { name: 'Two neighbours match', when: 'Hold the two that match at the back and the right.', alg: SUNE + ' U' },
@@ -99,7 +141,12 @@
       ],
     },
     yplace: {
-      hint: 'A corner is in place when its three colours are the same as the three sides it touches, even if it’s twisted. Don’t turn the top on its own in this stage, or the edges won’t match any more. If all four are in place, this stage is done.',
+      steps: [
+        'Don’t turn the top on its own in this stage, or the sides you’ve just matched will move.',
+        'Compare each top corner’s three colours with the three sides it touches. If they’re the same colours, it’s in place, even if it’s twisted.',
+        'If all four are in place, this stage is done. If one is, hold it at the front-right. If none are, hold the cube any way round.',
+        'Do the turns, then check again. It can take more than one go.',
+      ],
       until: 'If it isn’t right after one go, keep the good corner at the front-right and do exactly the same again.',
       list: [
         { name: 'One corner is in place', when: 'Hold the good corner at the front-right. The other three move round.', alg: PLACE },
@@ -107,7 +154,12 @@
       ],
     },
     ytwist: {
-      hint: 'Hold a corner that isn’t {Y} on top at the front-right. From here on, keep the same side facing you and turn only what’s shown.',
+      steps: [
+        'Hold the cube so a corner that isn’t {Y} on top is at the front-right. Keep that same side facing you for the whole stage.',
+        'Do the four turns again and again until that corner’s {Y} faces up. It takes two goes or four.',
+        'Turn only the top to bring the next unfinished corner to the front-right, and do the same there.',
+        'The lower layers look scrambled on the way. They come right with the last corner.',
+      ],
       until: 'The lower layers will look scrambled until the last corner is done. Always finish all four turns, even if {Y} comes up early.',
       list: [
         { name: 'Its {Y} faces right', when: 'Do the four turns twice.', alg: times(2), rest: `U ${times(4)} U'`, reps: 2, after: 'Bring the next corner round' },
@@ -117,11 +169,19 @@
       ],
     },
     pairs: {
-      hint: 'Pick a {W} corner and find the edge with its other two colours. Hold their empty slot at the front-right, and turn the top so the corner is above it. Then open the group that fits.',
+      steps: [
+        'Pick a {W} corner, then find the edge with its other two colours. That’s a pair.',
+        'Find the slot between the centres of those two colours, and hold it at the front-right.',
+        'Turn the top until the corner is above that slot.',
+        'Open the group below that fits, find your picture and do its turns. Then do the same for the other three pairs.',
+      ],
       until: 'Do this for all four pairs. If a piece is trapped in a different slot, hold that slot at the front-right, do R U R′ to lift it out, and look again.',
     },
     eo: {
-      hint: 'Look at the {Y} edges on top and ignore the corners. If all four are already {Y}, this stage is done.',
+      steps: [
+        'Look only at the four edges next to the {Y} centre. Ignore the corners.',
+        'If all four are {Y}, this stage is done. If not, turn the whole cube until it looks like one of the pictures, then do its turns.',
+      ],
       until: 'You’re done when there’s a {Y} cross on top.',
       list: [
         { name: 'Dot', when: 'Only the centre is {Y}. Hold the cube any way round.', alg: LINE, rest: 'U2 ' + ELL, after: 'Now find the L shape' },
@@ -130,12 +190,20 @@
       ],
     },
     co: {
-      hint: 'Count the corners with {Y} on top, then turn the top until yours matches a picture. If the whole top is {Y}, this stage is done.',
+      steps: [
+        'If the whole top is {Y}, this stage is done.',
+        'If not, count the corners with {Y} on top.',
+        'Turn the top until yours looks like one of the pictures, then do its turns.',
+      ],
       until: 'Once the picture matches, one go finishes the whole {Y} face.',
       list: root.Solver.OLL.map(([name, when, alg]) => ({ name, when, alg })),
     },
     cp: {
-      hint: 'Look at the two corner stickers on each side. If every side has a matching pair, this stage is done.',
+      steps: [
+        'Look at the two top corner stickers on each side of the cube.',
+        'If they match each other on every side, this stage is done.',
+        'If not, hold the cube as the picture shows and do its turns.',
+      ],
       until: 'Once the picture matches, one go puts all four corners in order.',
       list: [
         { name: 'One side has a matching pair', when: 'Hold the side with the matching pair on the left.', alg: "R U R' U' R' F R2 U' R' U' R U R' F'" },
@@ -143,7 +211,11 @@
       ],
     },
     ep: {
-      hint: 'Turn the top until the corners match the sides, then look for a side that’s completely finished.',
+      steps: [
+        'Turn the top until the corners match the sides.',
+        'Look for a side that’s completely finished, and hold it at the back.',
+        'Find the picture that looks like yours and do its turns.',
+      ],
       until: 'If you can’t tell which way three edges need to go, try either. If it’s the wrong one, do it again and you’re solved.',
       list: [...root.Solver.EPLL.map(([name, when, alg]) => ({ name, when, alg })), { name: 'Only the top needs turning', when: 'Turn the top until the sides match.', alg: 'U', after: 'Solved' }],
     },
@@ -162,5 +234,8 @@
     }));
   }
   const list = id => (id === 'pairs' ? pairs() : STAGE[id].list);
-  root.Cases = { STAGE, list, goal, start };
+  // what the cube looks like as a stage begins: the end of the one before, or a typical case where that shows more
+  const BEFORE = { corners: 'cross', pairs: 'cross', middle: 'corners' }, TYPICAL = { cross: 1, ycross: 1, yedges: 0, yplace: 0, ytwist: 0, eo: 1, co: 0, cp: 0, ep: 0 };
+  const begin = (id, cent) => (BEFORE[id] ? goal(BEFORE[id], cent) : id in TYPICAL ? start(id, list(id)[TYPICAL[id]], cent) : applyAll(C.solvedState(cent), "R U2 F' L D B2 R' F U L2 D' B R2 U'"));
+  root.Cases = { STAGE, list, goal, start, begin };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

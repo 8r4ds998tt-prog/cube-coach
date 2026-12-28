@@ -9,7 +9,7 @@ const wOn = (k, f) => s => at(s, k)[[...k].indexOf(f)] === W; // {W} sticker of 
 const fullPair = (s, w) => C.same(at(s, 'UFR'), [W, 2, 1]) && at(s, 'UFR')['UFR'.indexOf(w)] === W;
 const SEES = { // start position of each case, in the order listed
   daisy: [wOn('FR', 'F'), wOn('FL', 'F'), wOn('DF', 'D'), wOn('DF', 'F'), wOn('UF', 'F')],
-  cross: [s => at(s, 'UF').join() === '3,2', s => at(s, 'UF')[0] !== W && UE.some(k => at(s, k).join() === '3,2')],
+  cross: ['F', 'R', 'L', 'B'].map(f => s => UE.every(k => at(s, k)[0] === W) && new Set(UE.map(k => at(s, k)[1])).size === 4 && at(s, 'UF')[1] === s[C.centre(f)] && s[22] === 2), // a whole daisy, with the front petal belonging on that side
   direct: [s => at(s, 'UF').join() === '3,2', s => at(s, 'UF').join() === '2,3', s => at(s, 'FR').join() === '2,3', s => at(s, 'FL').join() === '2,3', s => at(s, 'FR').join() === '3,2', s => at(s, 'FL').join() === '3,2', s => at(s, 'DF').join() === '2,3'],
   corners: [s => fullPair(s, 'R'), s => fullPair(s, 'F'), s => fullPair(s, 'U'), s => at(s, 'DFR').includes(W) && !home(s, 'DFR')],
   middle: [s => at(s, 'UF').join() === '1,2', s => at(s, 'UF').join() === '4,2', s => at(s, 'FR').join() === '1,2'],
@@ -21,7 +21,7 @@ const SEES = { // start position of each case, in the order listed
   cp: [s => heads(s) === 'L', s => heads(s) === ''], ep: [s => side(s, 45) && !side(s, 18), s => side(s, 45) && !side(s, 18), s => ![18, 9, 45, 36].some(a => side(s, a)), s => ![18, 9, 45, 36].some(a => side(s, a)), s => C.isSolved(C.apply(s, 'U'))],
 };
 // where a partial case should leave you: it must look like one of the other cases, or at least be ready for it
-const THEN = { 'cross 1': SEES.cross[0], 'direct 4': SEES.direct[0], 'direct 5': SEES.direct[0], 'direct 6': SEES.direct[1], 'corners 3': s => UC.some(k => at(s, k).includes(W)), 'middle 2': s => UE.some(k => C.same(at(s, k), [1, 2])),
+const THEN = { 'direct 4': SEES.direct[0], 'direct 5': SEES.direct[0], 'direct 6': SEES.direct[1], 'corners 3': s => UC.some(k => at(s, k).includes(W)), 'middle 2': s => UE.some(k => C.same(at(s, k), [1, 2])),
   'ycross 0': s => ['UF', 'UR', 'UB', 'UL'].filter(k => at(s, k)[0] === Y).length === 2, 'eo 0': s => upE(s).split(',').length === 2, 'ycross 1': SEES.ycross[2], 'yplace 1': s => placed(s).split(',').length === 1 && placed(s) !== '',
   'yedges 1': s => ['', 'U', "U'", 'U2'].some(t => UE.filter(k => home(C.applyAll(s, t), k)).length === 2), 'ytwist 0': SEES.ytwist[2], 'ytwist 1': SEES.ytwist[2], 'ytwist 2': SEES.ytwist[1] };
 const keeps = { corners: DE, pairs: DE, middle: [...DE, ...DC], ycross: [...DE, ...DC, ...ME] }; ['yedges', 'yplace', 'eo', 'co', 'cp', 'ep'].forEach(k => { keeps[k] = keeps.ycross; });
@@ -33,7 +33,8 @@ for (const id of Object.keys(Cases.STAGE)) {
     n++; const s = Cases.start(id, c, cent), end = C.applyAll(s, c.alg), goal = Cases.goal(id, cent, c.only), full = C.applyAll(C.solvedState(), C.invertAll([...C.parse(c.alg), ...C.parse(c.rest || '')])), tag = `${id} ${i} (${c.name})`;
     if (id !== 'pairs' && !SEES[id][i](s)) fail(tag, 'picture does not match the words');
     if (id === 'ytwist' && false) return;
-    if (!c.rest && key(end) !== key(goal)) fail(tag, 'turns do not finish it');
+    if (id === 'cross') { if (!home(end, 'DF') || end[31] !== W || UE.filter(k => at(end, k)[0] === W).length !== 3) fail(tag, 'does not land one petal'); }
+    else if (!c.rest && key(end) !== key(goal)) fail(tag, 'turns do not finish it');
     if (c.rest && !(THEN[`${id} ${i}`] || (() => false))(end)) fail(tag, 'does not lead where it says');
     if (keeps[id] && !all(full, keeps[id].filter(k => !(c.only || []).includes(k)))) fail(tag, 'starts with finished pieces out of place');
     if (keeps[id] && !all(C.applyAll(full, c.alg), keeps[id].filter(k => !(c.only || []).includes(k)))) fail(tag, 'breaks finished pieces');
@@ -45,6 +46,13 @@ const P = Cases.list('pairs'); if (P.length !== 41) fail('pairs has', P.length);
 P.forEach(c => { const s = Cases.start('pairs', c, cent), i = c.info, e = at(s, i.edge); if (!C.same(at(s, i.corner), [3, 2, 1]) || at(s, i.corner)[[...i.corner].indexOf(i.white)] !== W || e[0] !== (i.up === 'front' ? 2 : 1)) fail('pairs', c.name, 'picture does not match'); });
 // the route lists match what the solver does, in order
 for (const r in Words.ROUTES) if (Solver.solve(C.randomState().state, r).stages.map(s => s.id).join() !== Words.ROUTES[r].stages.join()) fail('stages for', r);
+
+// the two pictures at the start of every stage: worded, different, and the first really is the stage before
+for (const id of Object.keys(Cases.STAGE)) {
+  const b = Cases.begin(id, cent), g = Cases.goal(id, cent);
+  if (!Words.PICTURES[id] || !Cases.STAGE[id].steps?.length) fail(id, 'has no pictures or steps'); if (b.join() === g.join()) fail(id, 'starts and finishes the same');
+  if (keeps[id] && !all(b, keeps[id])) fail(id, 'starts with finished pieces missing'); if ([0, 9, 18, 27, 36, 45].some(f => b[f + 4] !== g[f + 4])) fail(id, 'pictures are held differently');
+}
 
 // The real test: solve random cubes using only the guide, the way a person would. Turn or hold the cube until a case fits, do it, look again.
 const T = ['', 'U', "U'", 'U2'], H = ['', 'y', "y'", 'y2'], fits = {}, seen = (s, m, map) => m.every(i => s[i] === map[i]);
@@ -60,12 +68,13 @@ function byGuide(state, route) {
       if (g > 40) return `stuck in ${id}`;
       let best = null;
       const spins = id === 'ytwist' && !first ? [''] : H;
-      for (const h of spins) for (const t of (id === 'ytwist' || id === 'yplace' ? [''] : T)) {
+      for (const h of spins) for (const t of (['ytwist', 'yplace', 'cross'].includes(id) ? [''] : T)) {
         const x = C.applyAll(C.applyAll(s, h), t); const c6 = [0, 1, 2, 3, 4, 5].map(f => x[f * 9 + 4]);
         Cases.list(id).forEach((c, i) => {
           if (id === 'pairs' && all(x, ['DFR', 'FR'])) return;
           let match;
           if (id === 'daisy') { const f = SEES.daisy[i]; match = f(x) && !(i < 3 && at(x, ['UR', 'UL', 'UF'][i])[0] === W) && !(i === 3 && at(x, 'UF')[0] === W); }
+          else if (id === 'cross') match = at(x, 'UF')[0] === W && at(x, 'UF')[1] === x[C.centre('FRLB'[i])];
           else if (id === 'corners' && i === 3) match = at(x, 'DFR').includes(W) && !home(x, 'DFR') && !UC.some(k => at(x, k).includes(W));
           else if (id === 'middle' && i === 2) match = !at(x, 'FR').includes(Y) && !home(x, 'FR') && UE.every(k => at(x, k).includes(Y));
           else if (id === 'direct' && i > 3) match = [0, 0, 0, 0, wOn('FR', 'F'), wOn('FL', 'F'), z => at(z, 'DF').includes(W) && !home(z, 'DF')][i](x);

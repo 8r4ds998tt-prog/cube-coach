@@ -77,6 +77,23 @@
       snags: [['Only the top needs turning', 'You’ve been lucky. Turn it until the sides match.'], ['Only two edges look swapped', 'That can’t happen by turning. The cube was put together wrongly at some point.']],
     },
   };
+  // captions for the two pictures at the start of each stage: what you have, and what you're aiming for
+  const PICTURES = {
+    daisy: ['A scrambled cube', 'Four {W} petals round the {Y} centre'],
+    cross: ['Your daisy, with the {W} petals on top', 'Seen from underneath: a {W} cross, and all the sides match'],
+    direct: ['A scrambled cube', 'Seen from underneath: a {W} cross, and all the sides match'],
+    corners: ['The {W} cross, seen from underneath', 'The whole {W} side done, seen from underneath'],
+    middle: ['{Y} on top again, with the {W} layer done underneath', 'The bottom two layers are done'],
+    ycross: ['Two layers done, and no {Y} cross yet', 'A {Y} cross on top'],
+    yedges: ['A {Y} cross, but its sides don’t all match', 'All four sides of the cross match'],
+    yplace: ['Some top corners are in the wrong place', 'Every corner is in its own place, even if it’s twisted'],
+    ytwist: ['Corners in place, but some are twisted', 'Solved'],
+    pairs: ['The {W} cross, seen from underneath', 'The bottom two layers done, seen from underneath'],
+    eo: ['Two layers done, and no {Y} cross yet', 'A {Y} cross on top'],
+    co: ['A {Y} cross, but the corners aren’t all {Y}', 'The whole top is {Y}'],
+    cp: ['The top is {Y}, but the corners are out of order', 'The corners all match the sides'],
+    ep: ['Only some top edges are left', 'Solved'],
+  };
   const TURN = {
     U: 'Top layer. The front edge goes left.', "U'": 'Top layer. The front edge goes right.', U2: 'Top layer, half way round.',
     R: 'Right side, up and away from you.', "R'": 'Right side, down towards you.', R2: 'Right side, half way round.',
@@ -92,5 +109,5 @@
     direct: { name: 'Straight to the cross', short: 'The beginner way without the daisy.', stages: ['direct', 'corners', 'middle', 'ycross', 'yedges', 'yplace', 'ytwist'], text: 'The same method without the daisy. Fewer turns, but you need to picture where each {W} edge will land.' },
     pairs: { name: 'Pairs', short: 'Faster, with more patterns to learn.', stages: ['direct', 'pairs', 'eo', 'co', 'cp', 'ep'], text: 'The next step up, and the start of how fast solvers do it. Corners and edges go in together, and there are more patterns to learn.' },
   };
-  root.Words = { COLOURS, STAGES, TURN, ROUTES };
+  root.Words = { COLOURS, STAGES, PICTURES, TURN, ROUTES };
 })(window);

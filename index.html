@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Cube Coach</title>
-<meta name="claude:search" content="An animated 3D puzzle cube tutor for phone and tablet. A person picks a route such as daisy, direct cross or pairs, taps the picture that matches their own 3x3 cube at each stage and follows the turns, or paints in their cube’s colours to have it solved from there, with play, pause, rewind and jump controls. A dark cube with bright stickers sits on a flat lilac field beside plain step-by-step instructions. Also known as a Rubik's cube solver or beginner method guide.">
+<meta name="claude:search" content="An animated 3D puzzle cube tutor for phone and tablet. A person picks a route such as daisy, direct cross or pairs, sees what each named stage starts and finishes as, taps the picture that matches their own 3x3 cube at each stage and follows the turns, or paints in their cube’s colours to have it solved from there, with play, pause, rewind and jump controls. A dark cube with bright stickers sits on a flat lilac field beside plain step-by-step instructions. Also known as a Rubik's cube solver or beginner method guide.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#cbb8f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2b2144" media="(prefers-color-scheme: dark)">
@@ -20,11 +20,16 @@
 <div class="app">
   <section class="field" aria-label="Cube">
     <header id="top">
-      <button id="back" class="plain">My cube</button>
+      <button id="back" class="plain">Home</button>
       <nav id="rail" aria-label="Stages"></nav>
       <button id="menu" class="plain">Options</button>
     </header>
-    <canvas id="cube" role="img" aria-label="Your cube"></canvas>
+    <p id="where"></p>
+    <div id="pics">
+      <figure><canvas id="cube" role="img" aria-label="Your cube"></canvas><figcaption id="capA"></figcaption></figure>
+      <svg id="to" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h16M13 5l7 7-7 7"/></svg>
+      <figure id="aim"><canvas id="goal" role="img" aria-label="What this stage finishes as"></canvas><figcaption id="capB"></figcaption></figure>
+    </div>
     <div id="orbit"><button id="behind" class="plain">See the back</button></div>
     <p id="now" aria-live="polite"></p>
   </section>

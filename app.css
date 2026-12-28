@@ -22,10 +22,30 @@ h3{font-size:17px;font-weight:700}
 
 .app{height:100%;display:grid;grid-template-rows:minmax(0,46fr) minmax(0,54fr)}
 .field{position:relative;display:flex;flex-direction:column;background:var(--field);padding:var(--safe-t) var(--safe-r) 0 var(--safe-l)}
-#cube{flex:1;width:100%;min-height:0;display:block;color:var(--ink)}
+.field{container-type:inline-size}
+/* the cube, with what the stage is aiming for beside it (data-aim=duo) or small in the corner (data-aim=corner) */
+#pics{flex:1;min-height:0;position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+#pics figure{margin:0;display:contents}
+#pics canvas{width:100%;height:100%;min-height:0;display:block;color:var(--ink)}
+#to,#aim,figcaption:empty{display:none}
+[data-aim=corner] #aim{display:block;position:absolute;left:10px;top:0;width:clamp(78px,19cqi,170px);text-align:center;font-size:14px;font-weight:650;line-height:1.2}
+[data-aim=corner] #aim canvas{height:auto;aspect-ratio:1}
+[data-aim=duo] #pics{grid-template:minmax(0,50cqi) auto/minmax(0,1fr) 26px minmax(0,1fr);align-content:center;column-gap:2px;padding:0 10px 14px}
+[data-aim=duo] #aim{display:contents}
+[data-aim=duo] #to{display:block;grid-area:1/2;align-self:center;width:26px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+[data-aim=duo] #cube{grid-area:1/1}[data-aim=duo] #goal{grid-area:1/3}
+[data-aim=duo] figcaption{display:block;grid-area:2/1;padding:0 4px;text-align:center;font-size:15px;line-height:1.25;text-wrap:balance}[data-aim=duo] #capB{grid-area:2/3}
+figcaption strong{display:block;font-size:17px}
+#where{text-align:center;font-weight:700;font-size:16px;line-height:1.2;padding:0 12px 6px}
 #top{display:flex;align-items:center;gap:4px;padding:4px 6px;min-height:52px}
 #rail{flex:1;display:flex;gap:4px}
 #rail button{flex:1;min-height:44px;padding:0;background:none;border-radius:6px;display:grid;align-items:center}
+#rail span{display:none;font-size:13px;line-height:1.1;font-weight:600;color:var(--soft)}#rail .on span{color:var(--ink);font-weight:800}
+@container(min-width:600px){
+  #where{display:none}#top{align-items:flex-start}#rail button{align-content:start;gap:6px;padding:12px 0 4px}#rail span{display:block}#rail .on i{margin:-3px 0}
+  [data-aim=duo] #pics{padding-bottom:26px}[data-aim=duo] figcaption{font-size:18px;padding:0 18px}figcaption strong{font-size:21px}
+}
+@container(min-width:900px){#rail span{font-size:15px}}
 #rail i{display:block;height:8px;border-radius:4px;background:var(--field2);overflow:hidden}
 #rail i::after{content:"";display:block;height:100%;width:var(--w,0%);background:var(--ink)}
 #rail .on i{height:14px;border-radius:7px}
@@ -60,9 +80,6 @@ h3{font-size:17px;font-weight:700}
 .seq .was{opacity:.38}.seq .is{background:var(--ink);color:var(--bg)}
 .seq svg{width:22px;height:22px;display:block;margin:auto}
 .note{padding-left:14px;border-left:3px solid var(--line);color:var(--soft)}
-.intro{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:12px;align-items:start}
-.intro>div{display:grid;gap:10px}
-.intro canvas{width:116px;height:116px;color:var(--ink)}
 details{border-top:1px solid var(--line);padding-top:4px}
 summary{min-height:44px;display:flex;align-items:center;font-weight:650;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
 summary::after{content:"";margin-left:auto;width:9px;height:9px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-3px,-3px)}details[open] summary::after{transform:rotate(-135deg)}
@@ -118,10 +135,10 @@ dialog::backdrop{background:#0d0915a0}
 .steps button.here{background:var(--ink);color:var(--bg)}.steps small{flex:none;opacity:.7;font-size:14px}
 .moves{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}.moves b{font-size:19px}
 
-[data-view=home] #top>*,[data-view=home] #now,[data-view=home] #transport,[data-view=edit] #transport,[data-view=route] #transport,[data-view=edit] #rail,[data-view=route] #rail,[data-view=edit] #menu,[data-view=route] #menu,body:not([data-view=play]) #orbit{display:none}
+[data-view=home] #top>*,[data-view=home] #now,[data-view=home] #transport,[data-view=edit] #transport,[data-view=route] #transport,[data-view=edit] #rail,[data-view=route] #rail,[data-view=edit] #menu,[data-view=route] #menu,body:not([data-view=play]) #orbit,[data-aim=duo] #orbit,[data-aim=duo] #now,[data-view=home] #where,[data-view=edit] #where,[data-view=route] #where{display:none}
 body[data-view=learn]:not(.doing) #transport{display:none}
 [data-view=home] .app{grid-template-rows:minmax(150px,1fr) minmax(0,auto)}
-[data-view=learn]:not(.doing) .app{grid-template-rows:minmax(0,34fr) minmax(0,66fr)}
+[data-view=learn]:not(.doing) .app{grid-template-rows:minmax(0,40fr) minmax(0,60fr)}
 [data-view=edit] .app{grid-template-rows:minmax(0,30fr) minmax(0,70fr)}
 [data-view=route] .app{grid-template-rows:minmax(0,32fr) minmax(0,68fr)}
 [data-view=edit] #now,[data-view=route] #now{min-height:0;padding-bottom:6px}#now span{text-align:center}
@@ -136,6 +153,7 @@ body[data-view=learn]:not(.doing) #transport{display:none}
   dialog{margin:auto;border-radius:22px}
 }
 @media(min-width:700px) and (orientation:portrait){#body>*,#body>p{width:100%;max-width:620px;margin-inline:auto}#transport>*{max-width:620px;margin-inline:auto}#now{font-size:20px;min-height:76px}#now>b{font-size:48px}}
-@media(min-width:700px) and (min-height:600px){h2{font-size:32px}.intro{grid-template-columns:minmax(0,1fr) 150px}.intro canvas{width:150px;height:150px}[data-view=home] #body{justify-content:center}}
+@media(min-width:700px) and (min-height:600px){h2{font-size:32px}[data-view=home] #body{justify-content:center}}
 @media(orientation:landscape) and (max-height:480px){#now{min-height:44px;padding-bottom:8px}#now>b{font-size:32px}#orbit{bottom:48px}#transport{padding-block:0 8px}.keys button{min-height:46px}#body{padding-block:14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(orientation:portrait) and (max-height:720px){[data-view=learn]:not(.doing) .app,[data-aim=duo] .app{grid-template-rows:minmax(0,50fr) minmax(0,50fr)}[data-aim=duo] figcaption{font-size:14px;line-height:1.2}figcaption strong{font-size:15px}[data-aim=duo] #pics{padding-bottom:10px}#where{font-size:15px;padding-bottom:2px}}

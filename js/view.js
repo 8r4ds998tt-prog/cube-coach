@@ -108,7 +108,7 @@
         this.path([pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1)]);
         g.fillStyle = inner ? '#2b2733' : '#16131c'; g.fill(); g.strokeStyle = g.fillStyle; g.lineWidth = this.unit * 0.09; g.lineJoin = 'round'; g.stroke();
         if (inner) continue;
-        const light = 0.84 + 0.16 * Math.max(0, N[0] * 0.2 + N[1] * 0.8 + N[2] * 0.56);
+        const light = N[1] < -0.7 ? 0.95 : 0.84 + 0.16 * Math.max(0, N[0] * 0.2 + N[1] * 0.8 + N[2] * 0.56); // white has to stay white from underneath
         S.forEach((st, i) => { if (st.n === n && L.includes(st.p[axis])) this.sticker(st, i, R, light); });
       }
     }
