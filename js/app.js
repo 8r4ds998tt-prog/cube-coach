@@ -1,6 +1,6 @@
 {
   const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id), q = s => document.querySelector(s);
-  const VERSION = 21; // the same number as in sw.js
+  const VERSION = 22; // the same number as in sw.js
   const KEY = 'cube-coach-1', FACE_ORDER = [2, 1, 5, 4, 0, 3]; // front, right, back, left, top, bottom
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private browsing: just don't remember */ } } };
 
@@ -9,7 +9,7 @@
   const S = Object.assign({
     view: 'home', cube: blank(), auto: [], byHand: false, face: 0, cell: 0, unlocked: false, scramble: null,
     route: 'daisy', oneTrick: false, start: null, pos: 0, learnAt: null,
-    held: false, twist: [null, null, null, null], partway: 0, partHeld: false, speed: 'normal', stops: 'stage', spot: true, letters: false, voice: true, noodle: true, level: 'show', done: {}, v: 3,
+    held: false, twist: [null, null, null, null], partway: 0, partHeld: false, speed: 'normal', stops: 'stage', spot: true, letters: false, voice: true, noodle: true, level: 'show', done: {}, toured: false, v: 3,
   }, valid(store.get()));
   // places in a solve are counted differently since version 2, and again since 3 if it built the cross directly, so an older one starts again from its first step
   function valid(v) { return v && Array.isArray(v.cube) && v.cube.length === 54 ? (v.v === 3 ? v : { ...v, pos: v.v === 2 && v.route === 'daisy' ? v.pos : 0, v: 3 }) : {}; }
@@ -156,7 +156,7 @@
     if (t.kind === 'intro' && !t.empty) aim('duo', id2, held, yaw, [learn && !learn.mine ? 'Example cube now' : 'Your cube now', 'After this stage'], end);
     else if (t.step || learn?.item) aim('corner', id2, held[0] === cent(0) ? held : centresOf(ticks[stepStart(S.pos)].st), yaw, [], end);
     else aim('');
-    view.draw(); if (toldTick !== t) view.pulse(); if (learn && !learn.example && !learn.mine) drawCase(); else drawPanel(); drawHeld(); mood(t.part === 'home' ? 'happy' : ''); drawCrumbs(); if (learn?.mine) { S.partway = t.kind === 'end' ? 0 : S.pos; S.partHeld = S.held; } drawWays(); save();
+    view.draw(); if (toldTick !== t) view.pulse(); if (learn && !learn.example && !learn.mine) drawCase(); else drawPanel(); drawHeld(); mood(t.part === 'home' || (t.kind === 'end' && !learn?.item) ? 'happy' : ''); drawCrumbs(); if (learn?.mine) { S.partway = t.kind === 'end' ? 0 : S.pos; S.partHeld = S.held; } drawWays(); save();
   }
   const again = Object.assign(document.createElement('button'), { id: 'replay', className: 'plain', textContent: 'Show it again', hidden: true }); again.dataset.act = 'replay'; q('.field').append(again);
   function drawHeld() {
@@ -198,11 +198,12 @@
   function jump(i) { pause(); S.held = false; S.pos = Math.max(0, Math.min(ticks.length - 1, i)); show(); }
   const nextStep = () => { let i = S.pos + 1; while (i < ticks.length - 1 && within(i)) i++; jump(i); };
   const prevStep = () => { const s = stepStart(S.pos); jump(s < S.pos ? s : stepStart(Math.max(0, s - 1))); };
-  function pause(talkOn) { if (!talkOn) hush(); runId++; playing = false; document.body.classList.remove('playing'); $('play').setAttribute('aria-label', 'Play'); }
+  const playWord = w => { $('play').setAttribute('aria-label', w); const l = $('play').querySelector('small'); if (l) l.textContent = w; };
+  function pause(talkOn) { if (!talkOn) hush(); runId++; playing = false; document.body.classList.remove('playing'); playWord('Play'); }
   async function play() {
     if (playing) return pause();
     if (tick().kind === 'end') { S.pos = 0; show(); }
-    playing = true; const me = ++runId; document.body.classList.add('playing'); $('play').setAttribute('aria-label', 'Pause'); awake();
+    playing = true; const me = ++runId; document.body.classList.add('playing'); playWord('Pause'); awake();
     if (told.cut && !S.held) { toldTick = null; show(); } // paused part way through a sentence: say it again
     let first = true;
     while (me === runId && tick().kind !== 'end') {
@@ -264,8 +265,14 @@
   const voiceButton = () => (synth ? `<button data-act="voice" class="pill" aria-pressed="${S.voice}">${S.voice ? 'Voice on' : 'Voice off'}</button>` : '');
   // the stage's numbered instructions, with the one being done now picked out
   const stepList = (id, at) => `<ol class="walk">${Cases.steps(id, true).map((x, i) => `<li class="${i === at ? 'on' : ''}"${i === at ? ' aria-current="step"' : ''}>${rich(x)}</li>`).join('')}</ol>`;
+  // the bar covers the stage you're in, not the whole solve; the strip along the top is for moving between stages
+  const chapter = () => { const si = tick().si, from = ticks.findIndex(x => x.si === si); let to = from; while (ticks[to + 1]?.si === si) to++; return { from, to }; };
+  const count = document.createElement('p'); count.id = 'count'; $('transport').prepend(count);
+  [['pstep', 'Skip back', 'Go to the start of this part, or the part before'], ['prev', 'Back', 'Go back one instruction'], ['play', 'Play', 'Play the instructions one after another'], ['nstep', 'Skip', 'Skip to the next part']].forEach(([id, word, tip]) => { $(id).title = tip; $(id).setAttribute('aria-label', word === 'Play' ? word : tip); $(id).append(Object.assign(document.createElement('small'), { textContent: word })); });
   function drawTransport(t) {
-    $('scrub').max = ticks.length - 1; $('scrub').value = S.pos; $('scrub').style.setProperty('--p', S.pos / (ticks.length - 1) * 100 + '%');
+    const { from, to } = chapter(), at = S.pos - from, len = to - from;
+    $('scrub').max = len; $('scrub').value = at; $('scrub').disabled = !len; $('scrub').style.setProperty('--p', (len ? at / len * 100 : 100) + '%');
+    count.innerHTML = `<b>${learn?.item ? 'These turns' : STAGES[sol.stages[t.si].id].name}</b><span>${t.kind === 'end' ? 'Finished' : `Instruction ${at + 1} of ${len + (ticks[to].kind === 'end' ? 0 : 1)}`}</span>`;
     $('prev').disabled = $('pstep').disabled = !S.pos; $('nstep').disabled = $('next').disabled = t.kind === 'end';
   }
   function railFor(t) {
@@ -278,7 +285,7 @@
   function drawPanel() {
     const t = tick(), g = sol.stages[t.si], W = STAGES[g.id], n = sol.stages.length;
     railFor(t);
-    drawTransport(t); $('scrub').setAttribute('aria-valuetext', `Stage ${t.si + 1}, ${W.name}`);
+    drawTransport(t); $('scrub').setAttribute('aria-valuetext', `${W.name}, ${count.lastChild.textContent}`);
     $('next').textContent = S.held ? 'Done it' : hides(t) ? 'Check my answer' : t.kind === 'move' ? 'Show the turn' : t.kind === 'say' ? 'Next' : t.kind === 'end' ? 'Solved' : t.empty ? 'Skip ahead' : 'Start';
 
     const mine = learn && !learn.mine ? `<button data-learn="${t.si}">Now try it on my cube</button>` : '<button data-act="lost">My cube looks different</button>';
@@ -311,7 +318,7 @@
   const allSteps = (id, at = -1) => `<details><summary>Read all the steps</summary>${stepList(id, at)}</details>`;
   const speech = words => (S.noodle && window.Noodle ? `<div class="chat"><span class="noodle">${Noodle.SVG}</span><p>${words}</p></div>` : `<p>${words}</p>`);
   // the idea of the stage, then the three things you do for every corner
-  const story = id => { const K = Cases.STAGE[id]; return `${speech(`${S.noodle ? 'Hi, I’m Noodle! ' : ''}${rich(K.idea)}`)}<ol class="big">${K.parts.map(([a, b], i) => `<li><strong>${a}</strong><span>${rich(b)}</span>${K.show && i === 1 ? '<div class="cases" data-pics></div>' : ''}</li>`).join('')}</ol>`; };
+  const story = id => { const K = Cases.STAGE[id]; return `${speech(rich(K.idea))}<ol class="big">${K.parts.map(([a, b], i) => `<li><strong>${a}</strong><span>${rich(b)}</span>${K.show && i === 1 ? '<div class="cases" data-pics></div>' : ''}</li>`).join('')}</ol>`; };
   // each turn beside what it's for; on the Clue level the turn itself stays hidden until it's been shown
   const why = (list, at) => `<div class="why">${list.map(({ i, m, w }) => { const now = i === at, hide = S.level === 'clue' && !learn?.item && m[0] !== 'y' && (i > at || (now && !S.held)); return `<button data-go="${i}" class="${i < at ? 'was' : now ? 'is' : ''}"${now ? ' aria-current="step"' : ''}><b>${hide ? '?' : moveLabel(m)}</b><span>${rich(w)}</span></button>`; }).join('')}</div>`;
   function storyPanel(t, mine) {
@@ -371,8 +378,49 @@
 
   // ---------- Noodle ----------
   const snake = Object.assign(document.createElement('div'), { id: 'noodle', className: 'noodle' }); snake.innerHTML = window.Noodle ? Noodle.SVG : ''; q('.field').append(snake);
-  function mood(m = '') { document.body.classList.toggle('with-noodle', !!window.Noodle && S.noodle && !!tick()?.part || !!window.Noodle && S.noodle && caseStory()); snake.classList.toggle('dead', m === 'dead'); snake.classList.toggle('happy', m === 'happy'); }
-  const caseStory = () => !!(learn?.item?.why);
+  function mood(m = '') { document.body.classList.toggle('with-noodle', !!window.Noodle && S.noodle); snake.classList.toggle('dead', m === 'dead'); snake.classList.toggle('happy', m === 'happy'); }
+
+  // ---------- a look round the screen: one thing at a time, lit up, with Noodle saying what it's for ----------
+  const tour = Object.assign(document.createElement('dialog'), { id: 'tour' }); tour.setAttribute('aria-label', 'A look round'); tour.innerHTML = '<div class="spot"></div><div class="card"></div>'; document.body.append(tour);
+  let stops = [], stop = 0, after = null;
+  const STOPS = [
+    ['#cube', () => `This is the cube. A solid outline shows the piece to look at.${(view.glow || []).some(g => g.space) ? ' A dashed outline shows the space it belongs in.' : ''} Drag the cube to see its other sides.`],
+    ['#now', () => `${S.noodle ? 'I tell you what to do down here' : 'What to do is written here'}, one instruction at a time.`],
+    ['#next', () => 'Press this big button to go on. If there’s a turn to do, the cube shows it first, then waits until you’ve done it on yours.'],
+    ['#prev', () => 'Missed something? Back takes you back one instruction. You can press it as often as you like.'],
+    ['.scrub', () => 'This bar is the stage you’re in now. Drag it to go back or forward.', '#count'],
+    ['#rail', () => 'These are all the stages, from start to finish. Tap one to go to it.'],
+    ['#body [data-set=level]', () => 'Choose how much help you want. Start with Show me. When it gets easy, try a clue, then have a go by yourself.'],
+    ['#menu', () => 'If you’re lost, open the Menu. It has all the stages, more help, the voices, and this look round.'],
+  ];
+  const shown = e => { const r = e?.getBoundingClientRect(); return !!r && r.width > 4 && r.height > 4; };
+  const target = ([a, , b]) => { let e = q(a); if (a.includes('level')) e = e?.parentNode; return shown(e) ? [e, ...(b && shown(q(b)) ? [q(b)] : [])] : null; };
+  function startTour() {
+    const inPlayer = S.view === 'play' || learn?.item; after = null;
+    if (!inPlayer) { // there's nothing to show yet, so open an example corner, then put everything back
+      const was = { view: S.view, at: S.learnAt, level: S.level, learn: learn && { route: learn.route, si: learn.si } }; S.level = 'show';
+      openLearn('daisy', 2); startExample(); const i = ticks.findIndex((t, k) => k > S.pos && t.glow?.some(g => g.space)); if (i > 0) jump(i);
+      after = () => { S.level = was.level; if (was.learn) openLearn(was.learn.route, was.learn.si); else { homeView(); S.learnAt = was.at; homeView(); if (was.view === 'edit') edit(S.face); else if (was.view === 'route' && S.start) routes(S.start); } };
+    }
+    pause(); stops = STOPS.filter(target); stop = 0; document.body.classList.add('touring'); tour.showModal(); showStop();
+  }
+  function placeStop() {
+    if (!tour.open) return; const els = target(stops[stop]); if (!els) return;
+    const rs = els.map(e => e.getBoundingClientRect()), W = innerWidth, H = innerHeight, pad = 6, L = Math.max(4, Math.min(...rs.map(r => r.left)) - pad), T = Math.max(4, Math.min(...rs.map(r => r.top)) - pad), R = Math.min(W - 4, Math.max(...rs.map(r => r.right)) + pad), B = Math.min(H - 4, Math.max(...rs.map(r => r.bottom)) + pad);
+    Object.assign(tour.querySelector('.spot').style, { left: `${L}px`, top: `${T}px`, width: `${R - L}px`, height: `${B - T}px` });
+    const card = tour.querySelector('.card'), w = card.offsetWidth, h = card.offsetHeight, g = 16, mx = x => Math.max(12, Math.min(W - w - 12, x)), my = y => Math.max(12, Math.min(H - h - 12, y));
+    const [x, y] = B + g + h < H ? [mx((L + R - w) / 2), B + g] : T - g - h > 0 ? [mx((L + R - w) / 2), T - g - h] : R + g + w < W ? [R + g, my((T + B - h) / 2)] : L - g - w > 0 ? [L - g - w, my((T + B - h) / 2)] : [mx((L + R - w) / 2), H - h - 12];
+    Object.assign(card.style, { left: `${x}px`, top: `${y}px` });
+  }
+  function showStop() {
+    const words = stops[stop][1](), last = stop === stops.length - 1; target(stops[stop])?.[0].closest('#body') && target(stops[stop])[0].scrollIntoView({ block: 'center' });
+    tour.querySelector('.card').innerHTML = `${speech(words)}<div class="row"><button data-act="tourback"${stop ? '' : ' disabled'}>Back</button><button data-act="tournext" class="go">${last ? 'Got it' : 'Next'}</button></div><div class="foot"><span>${stop + 1} of ${stops.length}</span>${last ? '' : '<button data-act="tourend">Skip the tour</button>'}</div>`;
+    placeStop(); tour.querySelector('.go').focus({ preventScroll: true }); hush();
+    if (canTalk()) { const s = tour.querySelector('.noodle'), me = ++talk; s?.classList.add('talking'); speak(words, () => {}).then(() => { if (me === talk) s?.classList.remove('talking'); }); }
+  }
+  function endTour() { if (tour.open) tour.close(); }
+  tour.addEventListener('close', () => { hush(); document.body.classList.remove('touring'); S.toured = true; const f = after; after = null; if (f) f(); save(); });
+  addEventListener('resize', placeStop);
 
   // Finish keeps one layout from the first corner to the last: which round this is, its four turns, and the instructions underneath
   function twistPanel(t, mine) {
@@ -575,7 +623,7 @@
     const row = (id, i) => { const ok = own ? i < at || !sol.stages[i].steps.length || tick().kind === 'end' : done.includes(id); return `<button ${own ? `data-stage="${i}"` : `data-learn="${i}"`} class="${i === at ? 'here' : ''}"${i === at ? ' aria-current="step"' : ''}><i aria-hidden="true">${ok ? '✓' : i + 1}</i><span>${STAGES[id].name}<small>${rich(STAGES[id].title)}</small></span>${i === at ? '<em>You’re here</em>' : ok ? '<em>Done</em>' : ''}</button>`; };
     openSheet(`${head('Menu')}${ids.length ? `<h3>${own ? 'Solving my cube' : `${ROUTES[route].name} route`}</h3><div class="steps stages">${ids.map(row).join('')}</div>` : ''}
       <h3>Go to</h3><div class="row"><button data-act="gohome">Home</button><button data-act="mycubemenu">My cube</button>${own ? '<button data-act="routes">Solve it another way</button>' : ''}</div>
-      <h3>Help</h3><div class="row">${solving ? '<button data-act="steps">See every step</button>' : ''}${own || learn?.mine ? '<button data-act="lost">My cube looks different</button>' : ''}<button data-act="kinds">Edges, corners and centres</button></div>
+      <h3>Help</h3><div class="row">${solving ? '<button data-act="steps">See every step</button>' : ''}${own || learn?.mine ? '<button data-act="lost">My cube looks different</button>' : ''}<button data-act="kinds">Edges, corners and centres</button><button data-act="tour">Show me around</button></div>
       ${settings()}`); sheet.scrollTop = 0;
   }
   function drawLearnRail() {
@@ -598,7 +646,7 @@
       <div class="stack"><button data-act="example" class="go">Do one with me</button></div>
       <h3>${rich(K.pick)}</h3><p class="soft">Tap the one that looks like yours. The side colours are only examples.</p>${cards(list)}
       ${allSteps(id)}${kindsButton}${snags(id)}<div class="stack">${onward(false)}<button data-act="new">I’m stuck, let me enter my cube</button></div>`
-      : `${kick()}<h2>${rich(W.title)}</h2>${learn.si ? '' : `<h3>First, the three kinds of piece</h3>${kinds()}<h3>What to do</h3>`}<ol>${K.steps.map((x, i) => `<li>${rich(x)}${K.show?.step === i ? `<div class="cases${pics.length === 3 ? ' three' : ''}">${pics.map((p, k) => `<figure class="case"><canvas data-pic="${k}" aria-hidden="true"></canvas><figcaption>${rich(p.name)}</figcaption></figure>`).join('')}</div>` : ''}</li>`).join('')}</ol>${ASK[id] ? `<h3>${ASK[id]} on your cube?</h3>${picks(K)}` : ''}${learn.si ? kindsButton : ''}
+      : `${kick()}<h2>${rich(W.title)}</h2>${speech(rich(W.goal))}${learn.si ? '' : `<h3>First, the three kinds of piece</h3>${kinds()}<h3>What to do</h3>`}<ol>${K.steps.map((x, i) => `<li>${rich(x)}${K.show?.step === i ? `<div class="cases${pics.length === 3 ? ' three' : ''}">${pics.map((p, k) => `<figure class="case"><canvas data-pic="${k}" aria-hidden="true"></canvas><figcaption>${rich(p.name)}</figcaption></figure>`).join('')}</div>` : ''}</li>`).join('')}</ol>${ASK[id] ? `<h3>${ASK[id]} on your cube?</h3>${picks(K)}` : ''}${learn.si ? kindsButton : ''}
       ${id === 'middle' ? `${bothWays()}<div class="row">${wayButton('right', 'Example: going')}${wayButton('left', 'Example: going')}</div>` : '<div class="stack"><button data-act="example">Step through it on an example</button></div>'}
       <h3>Which of these do you see?</h3>${['cross', 'direct', 'corners', 'middle', 'pairs'].includes(id) ? '<p class="soft">The side colours in the pictures are only examples.</p>' : ''}
       ${groups.map(g => { const cards = `<div class="cases">${list.map((c, i) => (c.group === g ? card(c, i) : '')).join('')}</div>`; return g ? `<details><summary><span>${rich(g)}</span></summary>${cards}</details>` : cards; }).join('')}
@@ -621,7 +669,7 @@
       : !r.ok ? `<div class="problem"><h3>Check those corners again</h3><p>Turning a cube never leaves its corners like this, so one answer is probably wrong. Start with the front-right.</p></div>${r.fixable ? `<details><summary>They’re all right</summary><p>Then a corner has been twisted by hand or knocked round. It needs a one-off fix, holding the cube the same way:</p><ol>${r.fixable.steps.map(s => `<li>${s.text}</li>`).join('')}</ol><div class="stack"><button data-act="untwist">I’ve done that, carry on</button></div></details>` : ''}`
       : up ? `<p>Then the corners are done. Turn the top until the sides match, and the cube is solved.</p><div class="stack"><button data-act="home" class="go">Solved it</button></div>`
       : `<div class="stack">${S.partway > 1 ? '<button data-act="carryon" class="go">Carry on where I left off</button><button data-act="mine">Start again from the first turn</button><button data-act="clearmine">Clear these, it’s a different cube</button>' : '<button data-act="mine" class="go">Show me the turns</button>'}</div>`;
-    $('body').innerHTML = `${kick()}<h2>${rich(STAGES.ytwist.title)}</h2><ol><li>${rich(`Hold the cube with {Y} on top and {${cents[2]}} facing you.`)}</li><li>${rich('Check that the bottom two layers are done, and that all four sides of the {Y} cross match.')}</li><li>${rich('Tap where {Y} is on each top corner.')}</li></ol>
+    $('body').innerHTML = `${kick()}<h2>${rich(STAGES.ytwist.title)}</h2>${speech(rich(STAGES.ytwist.goal))}<ol><li>${rich(`Hold the cube with {Y} on top and {${cents[2]}} facing you.`)}</li><li>${rich('Check that the bottom two layers are done, and that all four sides of the {Y} cross match.')}</li><li>${rich('Tap where {Y} is on each top corner.')}</li></ol>
       <div class="twist">${Cases.TOPS.map(row).join('')}</div>${next}
       <details><summary>My lower layers are mixed up</summary><p>${S.partway > 1 ? 'That’s right if you’re part way through, so carry on where you left off. If you’ve lost your place, enter' : 'Then these corners aren’t enough to go on. Enter'} your cube, and I’ll show you a short way back.</p><div class="stack"><button data-act="new">Enter my cube</button></div></details>
       <details><summary>The turns, if you’d rather do it yourself</summary><p>One round is ${C.parse(Cases.list('ytwist')[0].alg).slice(0, 4).map(glyph).join(' ')}. Look at the corner on top, at the front-right:</p><dl>${Cases.list('ytwist').map(c => `<div><dt>${rich(c.name)}</dt><dd>${rich(c.when)}</dd></div>`).join('')}</dl></details>
@@ -693,7 +741,7 @@
   }
   function drawCase() {
     const t = tick(), c = learn.item, K = Cases.STAGE[ROUTES[learn.route].stages[learn.si]], end = t.kind === 'end';
-    drawLearnRail(); drawTransport(t); $('scrub').setAttribute('aria-valuetext', `Step ${S.pos + 1} of ${ticks.length}`); $('next').textContent = S.held ? 'Done it' : end ? 'Done' : t.kind === 'say' ? 'Next' : 'Show the turn';
+    drawLearnRail(); drawTransport(t); $('scrub').setAttribute('aria-valuetext', count.lastChild.textContent); $('next').textContent = S.held ? 'Done it' : end ? 'Done' : t.kind === 'say' ? 'Next' : 'Show the turn';
     if (end) tellTick(t, rich(c.after || 'That’s the whole set of turns')); else sayTick(t);
     if (K.jumps?.some(j => j[1] === c.i)) {
       $('body').innerHTML = `<div class="head"><h2>${rich(c.title || K.jumps.find(j => j[1] === c.i)[0].replace(/^L$/, 'L shape'))}</h2>${voiceButton()}</div>
@@ -726,7 +774,7 @@
     S.view = 'home'; document.body.dataset.view = 'home'; save(); const me = ++demo;
     const canResume = S.start && resumeView === 'play', part = S.cube.filter(x => x != null).length > 6 && !canResume, at = S.learnAt, whole = !S.scramble && S.cube.every(x => x != null);
     const route = ([k, r]) => { const si = at && at.route === k && r.stages[at.si] ? at.si : 0; return `<button data-learn="${si}" data-route="${k}" class="way"><strong>${r.name}</strong><small>${si ? `Carry on at stage ${si + 1} of ${r.stages.length}` : r.short}</small></button>`; };
-    $('body').innerHTML = `<h1>Cube Coach</h1><p>Pick a way to solve it and follow along with your own cube.</p>
+    $('body').innerHTML = `<h1>Cube Coach</h1>${speech(`${S.noodle && window.Noodle ? 'Hi, I’m Noodle! ' : ''}${S.toured ? '' : 'Is this your first time? I can show you around. Or '}${S.toured ? 'Pick' : 'pick'} a way to solve it and follow along with your own cube.`)}${S.toured ? '' : '<div class="row"><button data-act="tour" class="go">Show me around</button><button data-act="notour">No thanks</button></div>'}
       <div class="stack ways">${Object.entries(ROUTES).map(route).join('')}</div>
       <p>Stuck? Show me your cube’s colours and I’ll solve it from there.</p>
       <div class="row">${canResume ? '<button data-act="resume" class="go">Carry on solving my cube</button>' : ''}${whole ? `<button data-act="mycube" class="${canResume ? '' : 'go'}">Use the cube I entered</button><button data-act="new">Enter my cube again</button>` : `<button data-act="${part ? 'continue' : 'new'}" class="${part ? 'go' : ''}">${part ? 'Finish entering my cube' : 'Enter my cube'}</button>`}<button data-act="practise">Practise on a scramble</button></div>`;
@@ -737,7 +785,7 @@
 
   // ---------- events ----------
   const ACT = {
-    close: () => sheet.close(), home: () => { S.learnAt = null; S.partway = 0; if (learn) S.done[learn.route] = []; homeView(); }, gohome: () => homeView(), menu: () => menuSheet(), hear: () => { restUntil = 0; hear(); }, editcube: () => edit(0),
+    close: () => sheet.close(), home: () => { S.learnAt = null; S.partway = 0; if (learn) S.done[learn.route] = []; homeView(); }, gohome: () => homeView(), menu: () => menuSheet(), tour: startTour, notour: () => { S.toured = true; homeView(); }, tourend: endTour, tourback: () => { stop--; showStop(); }, tournext: () => { if (stop === stops.length - 1) endTour(); else { stop++; showStop(); } }, hear: () => { restUntil = 0; hear(); }, editcube: () => edit(0),
     mycubemenu: () => { homeView(); if (S.start && resumeView === 'play') startPlay(true); else if (!S.scramble && S.cube.every(x => x != null)) ACT.mycube(); else if (S.cube.filter(x => x != null).length > 6 && !S.scramble) ACT.continue(); else ACT.new(); },
     noodle: () => { S.noodle = !S.noodle; save(); if (S.view === 'play' || learn?.item) show(); else drawStage(); },
     tryundo: () => { const p = trial.past.pop(); [trial.st, trial.space] = p; drawTrial(); }, tryagain: () => { if (trial.past.length) [trial.st, trial.space] = trial.past[0]; trial.past = []; drawTrial(); }, trynext: () => nextStep(), tryreal: () => { S.level = 'show'; show(); },
@@ -793,7 +841,7 @@
   });
   $('next').onclick = press;
   $('prev').onclick = backward; $('nstep').onclick = nextStep; $('pstep').onclick = prevStep; $('play').onclick = play; $('menu').onclick = menuSheet;
-  $('scrub').oninput = e => jump(+e.target.value);
+  $('scrub').oninput = e => jump(chapter().from + +e.target.value);
   $('behind').onclick = () => { if (back || view.moved) resetLook(); else { back = true; $('behind').textContent = 'Reset view'; view.look(CubeView.REST.yaw + Math.PI); } };
   $('back').onclick = () => {
     if (learn?.ret) wayBack(); else if (learn && (learn.example || learn.item || learn.mine)) openLearn(learn.route, learn.si);
@@ -806,6 +854,7 @@
       else if (step && !e.target.matches('input')) { e.preventDefault(); let k = S.cell < 0 ? 0 : S.cell + step; if (k === 4 && !S.unlocked) k += step; if (k >= 0 && k < 9) { S.cell = k; drawEdit(); } }
       return;
     }
+    if (tour.open) { if (e.key === 'ArrowRight') tour.querySelector('.go').click(); else if (e.key === 'ArrowLeft' && stop) ACT.tourback(); return; }
     if (!(S.view === 'play' || learn?.item) || sheet.open || e.target.matches('input')) return;
     if (trial) { if (e.key === 'Backspace' && trial.past.length) { e.preventDefault(); ACT.tryundo(); } return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); $('next').click(); } else if (e.key === 'ArrowLeft') { e.preventDefault(); backward(); } else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); play(); }
