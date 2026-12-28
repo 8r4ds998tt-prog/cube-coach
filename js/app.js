@@ -1,6 +1,6 @@
 {
   const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id), q = s => document.querySelector(s);
-  const VERSION = 15; // the same number as in sw.js
+  const VERSION = 16; // the same number as in sw.js
   const KEY = 'cube-coach-1', FACE_ORDER = [2, 1, 5, 4, 0, 3]; // front, right, back, left, top, bottom
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private browsing: just don't remember */ } } };
 
@@ -40,10 +40,10 @@
   const UNDER = { cross: [0, 1], direct: [0, 1], corners: [1, 1], pairs: [1, 1] }; // seen from underneath as the stage starts, and as it finishes
   const tilt = u => (u ? -0.5 : CubeView.REST.pitch);
   let aimKey = '';
-  function aim(mode, id, cents, yaw = CubeView.REST.yaw, heads = []) {
+  function aim(mode, id, cents, yaw = CubeView.REST.yaw, heads = [], end) {
     document.body.dataset.aim = mode; if (!mode) { aimKey = ''; $('capA').textContent = $('capB').textContent = ''; return; }
     const duo = mode === 'duo', [a, b] = UNDER[id] || [0, 0], key = mode + id + yaw;
-    Object.assign(aimView, { state: Cases.goal(id, cents, undefined, learn?.item?.corner), letters: S.letters, label: duo ? 'Front' : '' });
+    Object.assign(aimView, { state: end ? Cases.after(id, end, cents) : Cases.goal(id, cents), letters: S.letters, label: duo ? 'Front' : '' });
     if (key !== aimKey) {
       aimKey = key; aimView.look(yaw, tilt(duo ? a : b), 0);
       if (duo && a !== b) setTimeout(() => { if (aimKey === key) aimView.look(yaw, tilt(b), 1200); }, 800); // tip it over, so it's clear this is the same cube from underneath
@@ -135,8 +135,9 @@
     const id = t.step || t, at = lookFor(t).join();
     if (id !== lastStep || at !== lastLook) { if (!t.step || id !== lastStep) $('body').scrollTop = 0; lastStep = id; lastLook = at; resetLook(t); }
     const id2 = learn?.item ? caseStage() : sol.stages[t.si].id, held = centresOf(t.st), yaw = t.step ? frontYaw(t.step) : learn?.item ? frontYaw(learn.item) : undefined;
-    if (t.kind === 'intro' && !t.empty) aim('duo', id2, held, yaw, [learn ? 'Example cube now' : 'Your cube now', 'After this stage']);
-    else if (t.step || learn?.item) aim('corner', id2, held[0] === cent(0) ? held : centresOf(ticks[stepStart(S.pos)].st), yaw);
+    const end = learn?.item ? undefined : ticks.find((x, i) => i > S.pos && (x.si > t.si || x.kind === 'end'))?.st; // this very cube once the stage is done
+    if (t.kind === 'intro' && !t.empty) aim('duo', id2, held, yaw, [learn ? 'Example cube now' : 'Your cube now', 'After this stage'], end);
+    else if (t.step || learn?.item) aim('corner', id2, held[0] === cent(0) ? held : centresOf(ticks[stepStart(S.pos)].st), yaw, [], end);
     else aim('');
     view.draw(); if (toldTick !== t) view.pulse(); if (learn && !learn.example) drawCase(); else drawPanel(); drawWays(); save();
   }
@@ -211,7 +212,7 @@
   function kindsSheet() { openSheet(head('The three kinds of piece') + kinds()); const v = drawKinds($('sheetBody')); sheet.addEventListener('close', () => v.forEach(x => x.ro.disconnect()), { once: true }); }
   // with the top edges matched, none, one or all four corners are in place, never two: two that look right means the others are only twisted
   function twoSheet() {
-    const cents = SIDES.map(cent), own = learn?.ret?.own, pics = [[C.solvedState(cents), 'Exactly right'], [Cases.goal('yplace', cents), 'In place, but twisted']];
+    const cents = SIDES.map(cent), own = learn?.ret?.own, pics = [[C.solvedState(cents), 'Exactly right'], [C.applyAll(Cases.goal('yplace', spun(cents, 1)), "y'"), 'In place, but twisted']];
     openSheet(`${head('Two corners match')}<p>Then all four are almost certainly in place, and the other two only need twisting. You don’t need any more turns in this stage.</p>
       <h3>Check the other two</h3><p>Look only at their colours, not which way round they are. Each one should have the same three colours as the three sides it touches.</p>
       <div class="cases">${pics.map(([, name], i) => `<figure class="case"><canvas data-two="${i}" aria-hidden="true"></canvas><figcaption>${name}</figcaption></figure>`).join('')}</div>

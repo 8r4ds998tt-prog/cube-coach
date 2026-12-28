@@ -30,7 +30,7 @@ for (const id of Object.keys(Cases.STAGE)) {
   if (id !== 'pairs' && L.length !== SEES[id].length) fail(id, 'has', L.length, 'cases');
   if (new Set(L.map(c => key(Cases.start(id, c, cent)))).size !== L.length) fail(id, 'two cases share a picture');
   L.forEach((c, i) => {
-    n++; const s = Cases.start(id, c, cent), end = C.applyAll(s, c.alg), goal = Cases.goal(id, cent, c.only, c.corner), full = C.applyAll(C.solvedState(), C.invertAll([...C.parse(c.alg), ...C.parse(c.rest || '')])), tag = `${id} ${i} (${c.name})`;
+    n++; const s = Cases.start(id, c, cent), end = C.applyAll(s, c.alg), goal = Cases.goal(id, cent, c.only), full = C.applyAll(C.solvedState(), C.invertAll([...C.parse(c.alg), ...C.parse(c.rest || '')])), tag = `${id} ${i} (${c.name})`;
     if (id !== 'pairs' && !SEES[id][i](s)) fail(tag, 'picture does not match the words');
     if (id === 'ytwist' && false) return;
     if (id === 'cross') { if (!home(end, 'DF') || end[31] !== W || UE.filter(k => at(end, k)[0] === W).length !== 3) fail(tag, 'does not land one petal'); }
@@ -148,6 +148,16 @@ for (const id of ['ycross', 'eo']) Cases.STAGE[id].jumps.forEach(([name, i]) => 
     const bad = [...seen.values()].filter(s => { const n = placed(s).split(',').filter(Boolean).length, right = UC.filter(k => C.at(s, k).join() === C.at(S0, k).join()).length; return ![0, 1, 4].includes(n) || right > 1 && n !== 4; });
     if (seen.size !== 324 || bad.length) wrong('two corners in place', seen.size, bad.length);
   }
+  // the "after this stage" picture has to be what the turns really do to that cube, however it's held, and the stage's own pictures have to be real cubes
+  const real = s => C.isSolved(Solver.solve(s, 'daisy').stages.flatMap(g => g.steps).flatMap(x => x.moves).reduce((q, v) => C.apply(q, v.m), s)); let pictures = 0;
+  for (const id of ['yplace', 'ytwist']) if (!real(Cases.goal(id, cent)) || !real(Cases.begin(id, cent))) wrong('not a real cube', id);
+  { const t = C.applyAll(Cases.goal('yplace', [0, 1, 2, 3, 4, 5].map(f => C.apply(C.solvedState(), 'y')[f * 9 + 4])), "y'"); if (!C.same([0, 1, 2, 3, 4, 5].map(f => t[f * 9 + 4]), cent) || !placed(t).startsWith('UFR,') || C.at(t, 'UFR')[0] === 0 || !real(t)) wrong('twisted picture'); }
+  for (let n = 0; n < 40; n++) for (const route in Words.ROUTES) { let s = C.randomState().state; for (const g of Solver.solve(s, route).stages) {
+    const was = [0, 1, 2, 3, 4, 5].map(f => s[f * 9 + 4]); s = g.steps.flatMap(x => x.moves).reduce((q, v) => C.apply(q, v.m), s); if (s[4] !== was[0]) continue;
+    const pic = Cases.after(g.id, s, was), full = ['', 'y', 'y2', "y'"].map(h => C.applyAll(s, h)).find(x => x[22] === was[2]); pictures++;
+    if (pic.some((c, i) => c != null && c !== full[i]) || !C.same([0, 1, 2, 3, 4, 5].map(f => pic[f * 9 + 4]), was) || (g.id === 'yplace' && placed(pic).split(',').length !== 4)) wrong('after picture', g.id);
+  } }
+  console.log(pictures, 'after pictures match the real result');
   Cases.STAGE.ytwist.jumps.forEach(([name, i]) => { const x = Cases.list('ytwist')[i], s = Cases.start('ytwist', x, cent); if (C.at(s, 'UFR')[name === 'Faces you' ? 1 : 2] !== 0 || C.at(C.applyAll(s, x.alg), 'UFR')[0] !== 0 || C.parse(x.alg).length !== x.reps * 4) wrong('ytwist', name); });
   console.log('buttons for the later stages checked');
 }

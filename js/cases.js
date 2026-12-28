@@ -7,7 +7,7 @@
 
   // what the cube looks like when a stage is finished; null stickers are ones that don't matter yet.
   // `only` limits the stage's own pieces to the ones a case is about.
-  function goal(id, cent, only, square) {
+  function goal(id, cent, only) {
     const cube = C.solvedState(cent), g = C.STICKERS.map(s => (s.i === 4 ? cent[s.f] : null)), keep = l => (only ? only : l);
     const put = l => l.forEach(n => slot[n].forEach(i => { g[i] = cube[i]; })), top = l => l.forEach(n => { g[slot[n][0]] = cent[0]; });
     if (id === 'daisy') { keep(UE).forEach(n => { g[slot[n][0]] = cent[3]; }); return g; }
@@ -19,13 +19,18 @@
     if (id === 'co') { top([...UE, ...UC]); return g; }
     if (id === 'cp') { top(UE); put(UC); return g; }
     put(UE); if (id === 'yedges') return g;
-    put(UC); if (id === 'yplace') (square ? ['UFL', 'UBL'] : ['UFR']).forEach(n => { const [u, f, r] = slot[n]; [g[u], g[f], g[r]] = [g[f], g[r], g[u]]; }); // `square` leaves the front-right corner untwisted
+    put(UC); if (id === 'yplace') ['UFL', 'UBL'].forEach(n => { const [u, f, r] = slot[n]; [g[u], g[f], g[r]] = [g[f], g[r], g[u]]; }); // two corners twisted: a real cube never has just one
     return g;
+  }
+  // how a stage really finishes on a particular cube: `end` is that cube afterwards, held here so its centres are where `cent` has them
+  function after(id, end, cent) {
+    const held = ['', 'y', 'y2', "y'"].map(h => applyAll(end, h)).find(s => s[C.centre('F')] === cent[2]), want = goal(id, cent);
+    return held && held[C.centre('U')] === cent[0] ? held.map((c, i) => (want[i] == null ? want[i] : c)) : want;
   }
   // `petals` adds the rest of the daisy to a picture: which side colour the petal in each place has.
   function start(id, c, cent) {
     const seq = [...parse(c.alg), ...parse(c.rest || '')], bare = C.STICKERS.map(s => (s.i === 4 ? s.f : null)), turned = applyAll(bare, seq);
-    const s = applyAll(goal(id, cent.map((_, f) => cent[turned[f * 9 + 4]]), c.only, c.corner), invertAll(seq));
+    const s = applyAll(goal(id, cent.map((_, f) => cent[turned[f * 9 + 4]]), c.only), invertAll(seq));
     for (const n in c.petals || {}) { s[slot[n][0]] = cent[3]; s[slot[n][1]] = cent[c.petals[n]]; }
     return s;
   }
@@ -272,5 +277,5 @@
   // what the cube looks like as a stage begins: the end of the one before, or a typical case where that shows more
   const BEFORE = { corners: 'cross', pairs: 'cross', middle: 'corners' }, TYPICAL = { cross: 1, ycross: 1, yedges: 0, yplace: 0, ytwist: 0, eo: 1, co: 0, cp: 0, ep: 0 };
   const begin = (id, cent) => (BEFORE[id] ? goal(BEFORE[id], cent) : id in TYPICAL ? start(id, list(id)[TYPICAL[id]], cent) : applyAll(C.solvedState(cent), "R U2 F' L D B2 R' F U L2 D' B R2 U'"));
-  root.Cases = { left, STAGE, steps, list, goal, start, begin };
+  root.Cases = { left, STAGE, steps, list, goal, after, start, begin };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
