@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Cube Coach</title>
+<meta name="claude:search" content="An animated 3D puzzle cube tutor for phone and tablet. A person paints in the colours of their own scrambled 3x3 cube, picks a route such as daisy, direct cross or pairs, and follows the solve one turn at a time with play, pause, rewind and jump controls. A dark cube with bright stickers sits on a flat lilac field beside plain step-by-step instructions. Also known as a Rubik's cube solver or beginner method guide.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#cbb8f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2b2144" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cube Coach">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-view="home">
+<div class="app">
+  <section class="field" aria-label="Cube">
+    <header id="top">
+      <button id="back" class="plain">My cube</button>
+      <nav id="rail" aria-label="Stages"></nav>
+      <button id="menu" class="plain">Options</button>
+    </header>
+    <canvas id="cube" role="img" aria-label="Your cube"></canvas>
+    <div id="orbit"><button id="behind" class="plain">See the back</button></div>
+    <p id="now" aria-live="polite"></p>
+  </section>
+  <main class="panel">
+    <div id="body"></div>
+    <footer id="transport">
+      <label class="scrub"><span class="vh">Position in the solve</span><input id="scrub" type="range" min="0" value="0"></label>
+      <div class="keys">
+        <button id="pstep" aria-label="Previous step"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5l-9 7 9 7z"/></svg></button>
+        <button id="prev" aria-label="Back one turn"><svg viewBox="0 0 24 24"><path d="M16 5l-9 7 9 7z"/></svg></button>
+        <button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path class="p" d="M7 4l13 8-13 8z"/><path class="q" d="M8 5v14M16 5v14"/></svg></button>
+        <button id="next" class="go">Next turn</button>
+        <button id="nstep" aria-label="Next step"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l9 7-9 7z"/></svg></button>
+      </div>
+    </footer>
+  </main>
+</div>
+<dialog id="sheet"><div id="sheetBody"></div></dialog>
+<script src="js/cube.js"></script>
+<script src="js/solver.js"></script>
+<script src="js/words.js"></script>
+<script src="js/view.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

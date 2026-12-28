@@ -1,0 +1,96 @@
+// All the fixed wording: colours, stages, turns. {W} and {Y} are the bottom and top colours of the cube being solved.
+(function (root) {
+  // colour ids follow the way the cube is held: top, right, front, bottom, left, back
+  const COLOURS = [
+    { name: 'yellow', hex: '#ffd500' }, { name: 'orange', hex: '#ff7a00' }, { name: 'green', hex: '#00a550' },
+    { name: 'white', hex: '#ffffff' }, { name: 'red', hex: '#d3132b' }, { name: 'blue', hex: '#0a55d0' },
+  ];
+  const STAGES = {
+    daisy: {
+      name: 'Daisy', title: 'Make a daisy', goal: 'Put four {W} petals round the {Y} centre.',
+      look: 'Hold {Y} on top. You only need the edges, which are the pieces with two colours. Find the four that have {W} on them and ignore everything else.',
+      snags: [['A petal is already where the next one lands', 'Turn the top first to swing it clear, then bring the new one up.'], ['The petal is on top but {W} faces sideways', 'It’s flipped. Drop it to the middle row and lift it back.'], ['{W} is on the bottom row, facing outwards', 'A half turn brings it up flipped. Go through the middle row instead.']],
+    },
+    cross: {
+      name: 'Cross', title: 'Turn the daisy into a cross', goal: 'Move each petal down so {W} makes a cross on the bottom, with the sides matching.',
+      look: 'Look at the side sticker of each petal. It has to be above the centre of the same colour before you send it down.',
+      snags: [['Two petals match at once', 'Send either one first. The order doesn’t matter.'], ['You sent one down without matching it', 'Turn that face twice to bring it back up, then match it first.']],
+    },
+    direct: {
+      name: 'Cross', title: 'Build the cross directly', goal: 'Put the four {W} edges round the {W} centre on the bottom, with the sides matching.',
+      look: 'Each {W} edge goes straight home, with no daisy in between. It takes fewer turns, but you have to picture where {W} will land.',
+      snags: [['An edge is in its home but flipped', 'It has to come out and go back in the other way round.'], ['An edge is on the bottom in the wrong place', 'Move it round without undoing the ones you’ve finished.'], ['A finished edge gets moved', 'That happens part way through some steps. It’s back in place by the last turn.']],
+    },
+    corners: {
+      name: 'Corners', title: 'Finish the {W} layer', goal: 'Put the four {W} corners in, so the whole bottom layer is done.',
+      look: 'Corners have three colours. Find one with {W} in the top layer. Its other two colours tell you which two centres it lives between.',
+      snags: [['{W} is facing straight up', 'It can’t go in directly. Tip it on its side first.'], ['There are no {W} corners on top, but the layer isn’t finished', 'One is twisted or in the wrong slot at the bottom. Bring it up and start it again.']],
+    },
+    middle: {
+      name: 'Middle', title: 'Fill the middle row', goal: 'Put four edges into the middle row, so the bottom two layers are done.',
+      look: 'Look for edges on top with no {Y} on them. Those belong in the middle row.',
+      snags: [['Every edge on top has {Y}, but the middle isn’t finished', 'One is stuck in the middle row. Knock it out using the same turns, then put it in properly.'], ['An edge is in its own slot but flipped', 'Same fix. It takes two goes.']],
+    },
+    ycross: {
+      name: 'Top cross', title: 'Make the {Y} cross', goal: 'Get all four top edges showing {Y}. The corners don’t matter yet.',
+      look: 'Look only at the edges next to the {Y} centre. You’ll see a dot, an L, a line, or a finished cross.',
+      snags: [['Only the centre is {Y}', 'That’s the dot. It takes the turns three times.'], ['You see one or three {Y} edges', 'That can’t happen by turning. An edge has been put in flipped, so enter the cube’s colours again.']],
+    },
+    yedges: {
+      name: 'Top edges', title: 'Match the top edges', goal: 'Line up the side of the {Y} cross with the centres.',
+      look: 'Turn the top slowly and count how many side stickers match their centres. You can always get two or four.',
+      snags: [['The two that match are opposite each other', 'Do the turns once from there and you’ll get two neighbours.'], ['All four match', 'Nothing more to do in this stage.']],
+    },
+    yplace: {
+      name: 'Top corners', title: 'Put the top corners in place', goal: 'Get each corner to its own spot. It can still be twisted.',
+      look: 'For each corner, compare its three colours with the three sides it touches. Ignore which way round it is.',
+      snags: [['No corner is in place', 'Do the turns once from anywhere. That puts one right.'], ['One corner is in place', 'Keep it at the front-right and do the turns once or twice more.']],
+    },
+    ytwist: {
+      name: 'Finish', title: 'Twist the last corners', goal: 'Turn each corner until {Y} faces up. Then you’re done.',
+      look: 'Choose which side faces you and keep it there for the whole stage. Only the top layer moves between corners.',
+      snags: [['The bottom of the cube looks scrambled', 'It’s meant to. It sorts itself out once the last corner is done.'], ['A corner faces {Y} up part way through', 'Always finish the full four turns before moving on. That’s the most common slip.'], ['One single corner is left twisted at the end', 'That can’t happen by turning. The corner has been knocked round, so twist it back by hand.']],
+    },
+    pairs: {
+      name: 'Pairs', title: 'Slot in four pairs', goal: 'Join each {W} corner to its matching edge and put both in together.',
+      look: 'Find a {W} corner, then the edge that shares its other two colours. This does the work of two beginner stages at once.',
+      snags: [['One of the pieces is already in the slot', 'Lift it out so it meets its partner on top.'], ['A piece is trapped in another pair’s slot', 'Take it out first, then pair it up.'], ['Both are in the right slot but turned wrongly', 'Take them out, split them and pair them again.']],
+    },
+    eo: {
+      name: 'Top cross', title: 'Make the {Y} cross', goal: 'Get all four top edges showing {Y}.',
+      look: 'Same as the beginner step, but the L shape has its own quicker version.',
+      snags: [['Only the centre is {Y}', 'Do the line turns from anywhere, then the L turns.'], ['You see one or three {Y} edges', 'That can’t happen by turning. Enter the cube’s colours again.']],
+    },
+    co: {
+      name: 'Top face', title: 'Finish the {Y} face', goal: 'Turn all the corners {Y} side up at once.',
+      look: 'Count the corners facing up, then look at where the other {Y} stickers point. There are seven patterns.',
+      snags: [['The whole face is already {Y}', 'It happens about once in 27 goes. Skip to the next stage.']],
+    },
+    cp: {
+      name: 'Top corners', title: 'Put the top corners in order', goal: 'Get the four corners the right way round relative to each other.',
+      look: 'Check each side for two corner stickers of the same colour.',
+      snags: [['Every side has a matching pair', 'The corners are already in order.'], ['No side has a matching pair', 'Two diagonal corners need to swap. That has its own longer set of turns.']],
+    },
+    ep: {
+      name: 'Finish', title: 'Put the last edges in order', goal: 'Move the last edges round, and the cube is solved.',
+      look: 'Look for a side that’s completely finished. If there is one, three edges need to move round. If there isn’t, two pairs swap.',
+      snags: [['Only the top needs turning', 'You’ve been lucky. Turn it until the sides match.'], ['Only two edges look swapped', 'That can’t happen by turning. The cube was put together wrongly at some point.']],
+    },
+  };
+  const TURN = {
+    U: 'Top layer. The front edge goes left.', "U'": 'Top layer. The front edge goes right.', U2: 'Top layer, half way round.',
+    R: 'Right side, up and away from you.', "R'": 'Right side, down towards you.', R2: 'Right side, half way round.',
+    L: 'Left side, down towards you.', "L'": 'Left side, up and away from you.', L2: 'Left side, half way round.',
+    F: 'Front, clockwise.', "F'": 'Front, anticlockwise.', F2: 'Front, half way round.',
+    D: 'Bottom layer. The front edge goes right.', "D'": 'Bottom layer. The front edge goes left.', D2: 'Bottom layer, half way round.',
+    B: 'Back. Its top edge goes left.', "B'": 'Back. Its top edge goes right.', B2: 'Back, half way round.',
+    M: 'Middle slice, down towards you.', "M'": 'Middle slice, up and away from you.', M2: 'Middle slice, half way round.',
+    y: 'Turn the whole cube so {F} faces you.', "y'": 'Turn the whole cube so {F} faces you.', y2: 'Turn the whole cube right round so {F} faces you.',
+  };
+  const ROUTES = {
+    daisy: { name: 'Daisy', text: 'The one you may already know. Make a daisy, then a cross, then work up a layer at a time. Only a few sets of turns to remember.' },
+    direct: { name: 'Straight to the cross', text: 'The same method without the daisy. Fewer turns, but you need to picture where each {W} edge will land.' },
+    pairs: { name: 'Pairs', text: 'The next step up, and the start of how fast solvers do it. Corners and edges go in together, and there are more patterns to learn.' },
+  };
+  root.Words = { COLOURS, STAGES, TURN, ROUTES };
+})(window);
