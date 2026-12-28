@@ -1,6 +1,6 @@
 {
   const { COLOURS, STAGES, PICTURES, TURN, ROUTES } = Words, C = Cube, $ = id => document.getElementById(id), q = s => document.querySelector(s);
-  const VERSION = 9; // the same number as in sw.js
+  const VERSION = 10; // the same number as in sw.js
   const KEY = 'cube-coach-1', FACE_ORDER = [2, 1, 5, 4, 0, 3]; // front, right, back, left, top, bottom
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private browsing: just don't remember */ } } };
 
@@ -23,7 +23,7 @@
   const chip = (n, up) => `<b class="c" style="--k:${COLOURS[n].hex}">${up ? cap(COLOURS[n].name) : COLOURS[n].name}</b>`;
   const cent = f => (S.start || S.cube)[f * 9 + 4];
   const rich = (s, extra = {}) => s.replace(/\{W\}/g, `{${cent(3)}}`).replace(/\{Y\}/g, `{${cent(0)}}`).replace(/\{F\}/g, `{${extra.F}}`)
-    .replace(/(^|[.!?] )?\{(\d)\}/g, (_, a, n) => (a || '') + chip(+n, a !== undefined));
+    .replace(/\{(\d)\}/g, (_, n, i, all) => chip(+n, !i || /[.!?] $/.test(all.slice(0, i))));
   const nameOf = n => COLOURS[n].name;
   const glyph = m => m.replace("'", '′');
   const SPIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 2.5v5h-5"/></svg>';
@@ -189,8 +189,8 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else if (S.view === 'play' || S.view === 'learn') awake(); });
 
   // ---------- player panel ----------
-  const showStuck = id => `<button data-stuck="${id}" class="show">Show me how</button>`; // steps through an example with a stuck piece
-  const snags = (id, open) => `<details${open ? ' open' : ''}><summary>If something looks odd</summary><dl>${STAGES[id].snags.map(([a, b, stuck]) => `<div><dt>${rich(a)}</dt><dd>${rich(b)}${stuck && learn ? showStuck(id) : ''}</dd></div>`).join('')}</dl></details>`;
+  const showSnag = (id, i) => `<button data-snag="${id}:${i}" class="show">Show me how</button>`; // steps through an example where that happens
+  const snags = (id, open) => `<details${open ? ' open' : ''}><summary>If something looks odd</summary><dl>${STAGES[id].snags.map(([a, b, seen], i) => `<div><dt>${rich(a)}</dt><dd>${rich(b)}${seen && learn ? showSnag(id, i) : ''}</dd></div>`).join('')}</dl></details>`;
   // the step's turns in a row; tap one to go to it
   function chips(x) {
     const go = x.moves.map((_, i) => ticks.findIndex(q => q.step === x && q.mi === i));
@@ -438,16 +438,17 @@
       const on = q('.turns .is'), b = $('body'); if (on) { const low = on.offsetTop + on.offsetHeight - b.offsetTop, top = on.offsetTop - b.offsetTop; if (low > b.scrollTop + b.clientHeight - 8) b.scrollTop = low - b.clientHeight + 8; else if (top < b.scrollTop) b.scrollTop = top - 8; }
       return;
     }
-    $('body').innerHTML = `${kick().replace('</p>', `${voiceButton()}</p>`)}<h2>${rich(c.name)}</h2>${chips(c)}<p>${rich(c.when)}</p>${c.stuck ? `<div class="stack">${showStuck(caseStage())}</div>` : ''}<p class="note">${rich(K.until)}</p>
+    $('body').innerHTML = `${kick().replace('</p>', `${voiceButton()}</p>`)}<h2>${rich(c.name)}</h2>${chips(c)}<p>${rich(c.when)}</p>${c.snag !== undefined ? `<div class="stack">${showSnag(caseStage(), c.snag)}</div>` : ''}<p class="note">${rich(K.until)}</p>
       <div class="row"><button data-learn="${learn.si}" class="${end ? 'go' : ''}">Look for the next one</button>${onward(false)}</div>`;
   }
-  function startExample(stuck, way) { // `way` asks for a first edge that goes left or right
-    if (stuck) learn.si = ROUTES[learn.route].stages.indexOf(stuck);
+  const isSnag = (seen, x) => seen.test(x.title) || seen.test(x.text || '') || seen.test(x.note || '');
+  function startExample(snag, way) { // an example where something odd happens ('stage:which'), or whose first edge goes left or right
+    const [sid, n] = (snag || '').split(':'), seen = sid && STAGES[sid].snags[n][2]; if (seen) learn.si = ROUTES[learn.route].stages.indexOf(sid);
     const { si, route } = learn; let r, i = 0; // a cube that shows what this stage is about
-    const good = steps => (way ? steps[0] && !steps[0].out && wayOf(steps[0]) === way : stuck ? steps.some(x => x.out) : steps[0]?.moves.some(m => m.kind === 'setup'));
-    do r = C.randomState(SIDES.map(cent)); while (++i < (stuck || way ? 400 : 40) && !good(Solver.solve(r.state, route, { oneTrick: S.oneTrick }).stages[si].steps));
+    const good = steps => (way ? steps[0] && !steps[0].out && wayOf(steps[0]) === way : seen ? steps.some(x => isSnag(seen, x)) : steps[0]?.moves.some(m => m.kind === 'setup'));
+    do r = C.randomState(SIDES.map(cent)); while (++i < (seen || way ? 600 : 40) && !good(Solver.solve(r.state, route, { oneTrick: S.oneTrick }).stages[si].steps));
     learn.example = true; learn.item = learn.ret = null; document.body.classList.remove('doing'); dropThumbs();
-    Object.assign(S, { cube: r.state, start: r.state, scramble: r.scramble, route }); startPlay(); jump(ticks.findIndex(t => t.si === si && (way ? t.step : !stuck || t.step?.out)));
+    Object.assign(S, { cube: r.state, start: r.state, scramble: r.scramble, route }); startPlay(); jump(ticks.findIndex(t => t.si === si && (way ? t.step : !seen || t.step && isSnag(seen, t.step))));
   }
 
   // ---------- home ----------
@@ -493,7 +494,7 @@
     else if (d.go !== undefined) { if (sheet.open) sheet.close(); jump(+d.go); }
     else if (d.learn !== undefined) openLearn(d.route || learn.route, +d.learn);
     else if (d.case !== undefined) openCase(+d.case);
-    else if (d.stuck) startExample(d.stuck);
+    else if (d.snag) { startExample(d.snag); $('body').scrollTop = 0; }
     else if (d.turns) goWay(d.turns);
     else if (d.way) { startExample('', d.way); $('body').scrollTop = 0; }
     else if (d.stage !== undefined) jump(ticks.findIndex(t => t.si === +d.stage));

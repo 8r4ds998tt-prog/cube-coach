@@ -98,8 +98,8 @@
       list: [
         { name: '{W} faces right', when: 'Three turns slot it straight in.', alg: "R U R'", only: ['DFR'] },
         { name: '{W} faces you', when: 'The same idea from the front.', alg: "F' U' F", only: ['DFR'] },
-        { name: '{W} faces up', when: 'The first four turns tip it on its side. The last three slot it in.', alg: "R U2 R' U' R U R'", only: ['DFR'] },
-        { name: 'Stuck on the bottom', stuck: true, when: 'There are no {W} corners on top, but one on the bottom is twisted or in the wrong place. Hold it at the front-right and lift it out.', alg: "R U R'", rest: "U' R U R'", only: ['DFR'], after: AGAIN },
+        { name: '{W} faces up', snag: 0, when: 'If you did the usual three turns now, it would land with {W} facing sideways. The first four turns tip it over so {W} faces right, and the last three slot it in.', alg: "R U2 R' U' R U R'", only: ['DFR'] },
+        { name: 'Stuck on the bottom', snag: 1, when: 'There are no {W} corners on top, but one on the bottom is twisted or in the wrong place. Hold it at the front-right and lift it out.', alg: "R U R'", rest: "U' R U R'", only: ['DFR'], after: AGAIN },
       ],
     },
     middle: {
@@ -115,7 +115,7 @@
       list: [
         { name: 'Top colour is on your right', way: 'right', when: 'The edge’s top sticker matches the centre on your right.', alg: RIGHT, only: ['FR'] },
         { name: 'Top colour is on your left', way: 'left', when: 'The edge’s top sticker matches the centre on your left.', alg: LEFT, only: ['FL'] },
-        { name: 'Stuck in the middle row', stuck: true, when: 'Every edge on top has {Y}, but one in the middle row is flipped or in the wrong place. Hold it at the front-right and bring it up to the top.', alg: RIGHT, rest: 'U2 ' + RIGHT, only: ['FR'], after: AGAIN },
+        { name: 'Stuck in the middle row', snag: 0, when: 'Every edge on top has {Y}, but one in the middle row is flipped or in the wrong place. Hold it at the front-right and bring it up to the top.', alg: RIGHT, rest: 'U2 ' + RIGHT, only: ['FR'], after: AGAIN },
       ],
     },
     ycross: {

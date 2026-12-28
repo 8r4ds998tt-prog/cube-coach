@@ -9,7 +9,7 @@
     daisy: {
       name: 'Daisy', title: 'Make a daisy', goal: 'Put four {W} petals round the {Y} centre.',
       look: 'Hold {Y} on top. You only need the edges, which are the pieces with two colours. Find the four that have {W} on them and ignore everything else.',
-      snags: [['A petal is already where the next one lands', 'Turn the top first to swing it clear, then bring the new one up.'], ['The petal is on top but {W} faces sideways', 'It’s flipped. Drop it to the middle row and lift it back.'], ['{W} is on the bottom row, facing outwards', 'A half turn brings it up flipped. Go through the middle row instead.']],
+      snags: [['A petal is already where the next one lands', 'Turn the top first to swing it clear, then bring the new one up.', /already a petal where/], ['The petal is on top but {W} faces sideways', 'It’s flipped. Drop it to the middle row and lift it back.', /^Flip a petal/], ['{W} is on the bottom row, facing outwards', 'A half turn brings it up flipped. Go through the middle row instead.', /^Bottom edge facing/]],
     },
     cross: {
       name: 'Cross', title: 'Turn the daisy into a cross', goal: 'Move each petal down so {W} makes a cross on the bottom, with the sides matching.',
@@ -19,32 +19,32 @@
     direct: {
       name: 'Cross', title: 'Build the cross directly', goal: 'Put the four {W} edges round the {W} centre on the bottom, with the sides matching.',
       look: 'Each {W} edge goes straight home, with no daisy in between. It takes fewer turns, but you have to picture where {W} will land.',
-      snags: [['An edge is in its home but flipped', 'It has to come out and go back in the other way round.'], ['An edge is on the bottom in the wrong place', 'Move it round without undoing the ones you’ve finished.'], ['A finished edge gets moved', 'That happens part way through some steps. It’s back in place by the last turn.']],
+      snags: [['An edge is in its home but flipped', 'It has to come out and go back in the other way round.', /right place but flipped/], ['An edge is on the bottom in the wrong place', 'Move it round without undoing the ones you’ve finished.', /on the bottom but in the wrong place/], ['A finished edge gets moved', 'That happens part way through some steps. It’s back in place by the last turn.']],
     },
     corners: {
       name: 'Corners', title: 'Finish the {W} layer', goal: 'Put the four {W} corners in, so the whole bottom layer is done.',
       look: 'Corners have three colours. Find one with {W} in the top layer. Its other two colours tell you which two centres it lives between.',
-      snags: [['{W} is facing straight up', 'It can’t go in directly. Tip it on its side first.'], ['There are no {W} corners on top, but the layer isn’t finished', 'One is stuck on the bottom, twisted or in the wrong place. Three turns lift it out to the top, and then it goes in the normal way.', 'stuck']],
+      snags: [['{W} is facing straight up', 'It can’t go straight in, because it would land with {W} facing sideways. Four turns tip it over first, then the usual three put it in.', /^Corner with .* facing up/], ['There are no {W} corners on top, but the layer isn’t finished', 'One is stuck on the bottom, twisted or in the wrong place. Three turns lift it out to the top, and then it goes in the normal way.', /^Corner is/]],
     },
     middle: {
       name: 'Middle', title: 'Fill the middle row', goal: 'Put four edges into the middle row, so the bottom two layers are done.',
       look: 'Look for edges on top with no {Y} on them. Those belong in the middle row.',
-      snags: [['Every edge on top has {Y}, but the middle isn’t finished', 'One is stuck in the middle row. The same eight turns bring it up to the top, and then it goes in the normal way.', 'stuck'], ['An edge is in its own slot but flipped', 'You can’t flip it where it is. Do the eight turns once to take it out, and once more to put it back in the right way round.']],
+      snags: [['Every edge on top has {Y}, but the middle isn’t finished', 'One is stuck in the middle row. The same eight turns bring it up to the top, and then it goes in the normal way.', /^Edge is/], ['An edge is in its own slot but flipped', 'You can’t flip it where it is. Do the eight turns once to take it out, and once more to put it back in the right way round.', /^Edge is home but flipped/]],
     },
     ycross: {
       name: 'Top cross', title: 'Make the {Y} cross', goal: 'Get all four top edges showing {Y}. The corners don’t matter yet.',
       look: 'Look only at the edges next to the {Y} centre. You’ll see a dot, an L, a line, or a finished cross.',
-      snags: [['Only the centre is {Y}', 'That’s the dot. It takes the turns three times.'], ['You see one or three {Y} edges', 'That can’t happen by turning. An edge has been put in flipped, so enter the cube’s colours again.']],
+      snags: [['Only the centre is {Y}', 'That’s the dot. It takes the turns three times.', /^Dot/], ['You see one or three {Y} edges', 'That can’t happen by turning. An edge has been put in flipped, so enter the cube’s colours again.']],
     },
     yedges: {
       name: 'Top edges', title: 'Match the top edges', goal: 'Line up the side of the {Y} cross with the centres.',
       look: 'Turn the top slowly and count how many side stickers match their centres. You can always get two or four.',
-      snags: [['The two that match are opposite each other', 'Do the turns once from there and you’ll get two neighbours.'], ['All four match', 'Nothing more to do in this stage.']],
+      snags: [['The two that match are opposite each other', 'Do the turns once from there and you’ll get two neighbours.', /^Two opposite/], ['All four match', 'Nothing more to do in this stage.']],
     },
     yplace: {
       name: 'Top corners', title: 'Put the top corners in place', goal: 'Get each corner to its own spot. It can still be twisted.',
       look: 'For each corner, compare its three colours with the three sides it touches. Ignore which way round it is.',
-      snags: [['No corner is in place', 'Do the turns once from anywhere. That puts one right.'], ['One corner is in place', 'Keep it at the front-right and do the turns once or twice more.']],
+      snags: [['No corner is in place', 'Do the turns once from anywhere. That puts one right.', /^No corner/], ['One corner is in place', 'Keep it at the front-right and do the turns once or twice more.', /^Keep the good corner/]],
     },
     ytwist: {
       name: 'Finish', title: 'Twist the last corners', goal: 'Turn each corner until {Y} faces up. Then you’re done.',
@@ -54,12 +54,12 @@
     pairs: {
       name: 'Pairs', title: 'Slot in four pairs', goal: 'Join each {W} corner to its matching edge and put both in together.',
       look: 'Find a {W} corner, then the edge that shares its other two colours. This does the work of two beginner stages at once.',
-      snags: [['One of the pieces is already in the slot', 'Lift it out so it meets its partner on top.'], ['A piece is trapped in another pair’s slot', 'Take it out first, then pair it up.'], ['Both are in the right slot but turned wrongly', 'Take them out, split them and pair them again.']],
+      snags: [['One of the pieces is already in the slot', 'Lift it out so it meets its partner on top.', /is already in the slot/], ['A piece is trapped in another pair’s slot', 'Take it out first, then pair it up.', /^A piece is trapped/], ['Both are in the right slot but turned wrongly', 'Take them out, split them and pair them again.', /^Pair is in its slot/]],
     },
     eo: {
       name: 'Top cross', title: 'Make the {Y} cross', goal: 'Get all four top edges showing {Y}.',
       look: 'Same as the beginner step, but the L shape has its own quicker version.',
-      snags: [['Only the centre is {Y}', 'Do the line turns from anywhere, then the L turns.'], ['You see one or three {Y} edges', 'That can’t happen by turning. Enter the cube’s colours again.']],
+      snags: [['Only the centre is {Y}', 'Do the line turns from anywhere, then the L turns.', /^Dot/], ['You see one or three {Y} edges', 'That can’t happen by turning. Enter the cube’s colours again.']],
     },
     co: {
       name: 'Top face', title: 'Finish the {Y} face', goal: 'Turn all the corners {Y} side up at once.',
@@ -69,7 +69,7 @@
     cp: {
       name: 'Top corners', title: 'Put the top corners in order', goal: 'Get the four corners the right way round relative to each other.',
       look: 'Check each side for two corner stickers of the same colour.',
-      snags: [['Every side has a matching pair', 'The corners are already in order.'], ['No side has a matching pair', 'Two diagonal corners need to swap. That has its own longer set of turns.']],
+      snags: [['Every side has a matching pair', 'The corners are already in order.'], ['No side has a matching pair', 'Two diagonal corners need to swap. That has its own longer set of turns.', /^No side/]],
     },
     ep: {
       name: 'Finish', title: 'Put the last edges in order', goal: 'Move the last edges round, and the cube is solved.',

@@ -24,6 +24,8 @@
       if (first) say('Hold the cube with the {Y} centre on top. You’re going to put four {W} petals round it.', 0, [K(Y)]);
       say(`Find an edge with {W} on it. We’ll use the one with ${c(o)} on its other side. It’s ${place(n)}.`, 1, g);
       setup.forEach(m => go(m, 'Turn the whole cube so that piece is at the front.', 1, g));
+      const q = at(ready, 'UF').includes(W) && same(at(ready, 'UF'), piece) ? 'top' : same(at(ready, 'DF'), piece) && at(ready, 'DF')[1] === W ? 'low' : '';
+      if (q) say(q === 'top' ? 'It’s on top already, but {W} faces you instead of up, so it’s flipped. Drop it into the middle row, then lift it back.' : '{W} faces you, not the floor. Half a turn would bring it up flipped, so take it through the middle row instead.', 2, [P(piece, W)]);
       turns.forEach((m, i) => go(m, m.m[0] === 'U' ? 'There’s already a petal where this one will land. Turn the top to move it out of the way.' : `${TURN[m.m]} ${i === turns.length - 1 ? 'The piece goes to the top, {W} side up.' : 'The piece moves into the middle row.'}`, 2, g));
       say(k < 4 ? `That’s a petal. ${left(4 - k)}` : 'That’s four petals, so the daisy is finished.', 3, k < 4 ? g : UE.map(s => P(at(end, s), W)));
     } else if (id === 'cross') {
@@ -68,8 +70,14 @@
         say(tops.length ? 'Look at the line where those two sides meet. The corner has to be at the top of that line, and it isn’t yet.' : 'Look at the line where those two sides meet. The corner is already at the top of it.', 3, line);
         tops.forEach(m => go(m, 'Turn the top until the corner is above the line.', 3, line));
         say(`It has the same two colours as the sides it’s between, so it’s in the right place.${wf === 'U' ? ' They’re swapped over, but that’s fine.' : ''}`, 3, line);
-        say(`Its {W} sticker ${{ R: 'faces right', F: 'faces you', U: 'faces up' }[wf]}. ${x.reps ? `Do the same four turns ${x.reps} times.` : { R: 'Three turns slot it in.', F: 'Three turns from the front slot it in.', U: 'Tip it on its side first, then slot it in.' }[wf]}`, 4, [P(piece, W)]);
-        each(4, g);
+        if (wf === 'U' && !x.reps) {
+          say('Its {W} sticker faces up. The usual three turns would drop it in with {W} facing right instead of down.', 4, [P(piece, W)]);
+          say('So tip it over first. These four turns bring it back to the same place, but with {W} on its side.', 4, g);
+          turns.slice(0, 4).forEach((m, i) => go(m, `${TURN[m.m]} ${['The corner goes to the back.', 'The corner comes round to the front-left.', 'The {W} layer goes back together.', 'The corner is back above its place.'][i]}`, 4, g));
+          say('Now {W} faces right, so the usual three turns will slot it in.', 4, [P(piece, W)]); turns.slice(4).forEach(m => go(m, TURN[m.m], 4, g));
+        } else {
+        say(`Its {W} sticker ${{ R: 'faces right', F: 'faces you', U: 'faces up' }[wf]}. ${x.reps ? `Do the same four turns ${x.reps} times.` : { R: 'Three turns slot it in.', F: 'Three turns from the front slot it in.', U: '' }[wf]}`, 4, [P(piece, W)]);
+        each(4, g); }
         say(`Look underneath. ${k < 4 ? `The corner is in. ${left(4 - k)}` : 'The whole {W} side is done.'}`, 4, g, { under: true });
       }
     } else if (id === 'middle') {

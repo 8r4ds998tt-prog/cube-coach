@@ -1,6 +1,6 @@
 // node tests/lesson.test.js [cubes]  -- the step-by-step walkthrough: is every turn explained, in order, before it happens, and do the words match the cube?
 global.window = globalThis; ['cube', 'solver', 'words', 'cases', 'lesson'].forEach(f => require(`../js/${f}.js`));
-const { Cube: C, Solver, Cases, Lesson } = globalThis, N = +process.argv[2] || 300; let bad = 0, beats = 0, long = ''; const seen = {}, why = {}, told = {};
+const { Cube: C, Solver, Cases, Lesson } = globalThis, N = +process.argv[2] || 300; let bad = 0, beats = 0, long = ''; const seen = {}, why = {}, told = {}, { Words } = globalThis; let shown = 0;
 const fail = (k, x) => { bad++; if (!why[k]) why[k] = x; }, SPOT = { F: 'at the front', R: 'on the right', B: 'at the back', L: 'on the left' };
 for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) for (const oneTrick of route === 'daisy' ? [false, true] : [false]) {
   let st = C.randomState().state;
@@ -46,6 +46,14 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
         if (/into the gap/.test(b.say) && on.join() !== (way === 'right' ? 'UF,DFR' : 'UF,DFL')) fail('middle: wrong corner', b.say);
         if (/side by side/.test(b.say)) { const k = on[1], c = k && C.at(s, k), u = C.at(s, 'UF'); if (on[0] !== 'UF' || !['UFR', 'UFL'].includes(k) || c[0] !== u[0] || c[1] !== u[1] || x.moves.filter(m => m.kind === 'alg').length !== 8) fail('middle: not joined after four turns', b.say); }
       }
+      if (g.id === 'daisy' && /flipped/.test(b.say)) { const k = /on top already/.test(b.say) ? 'UF' : 'DF'; told['daisy ' + k] = 1; if (!C.same(C.at(s, k), x.focus[0]) || C.at(s, k)[1] !== 3 || C.at(C.apply(s, 'F2'), k === 'DF' ? 'UF' : 'DF')[1] !== 3) fail('daisy: not flipped', b.say); }
+      if (g.id === 'corners' && !x.out && !x.reps) { // {W} facing up: what would go wrong, and where the corner is after each turn
+        const p = x.focus[0], z = ['UFR', 'UFL', 'UBL', 'UBR', 'DFR'].find(k => C.same(C.at(s, k), p)), w = z && z[C.at(s, z).indexOf(3)], next = b.m === undefined ? null : C.apply(s, x.moves[b.m].m), z2 = next && ['UFR', 'UFL', 'UBL', 'UBR', 'DFR'].find(k => C.same(C.at(next, k), p));
+        if (/^Its .* faces up/.test(b.say)) { told['corner up'] = 1; const t = C.applyAll(s, "R U R'"); if (z !== 'UFR' || w !== 'U' || !C.same(C.at(t, 'DFR'), p) || C.at(t, 'DFR')[2] !== 3) fail('corners: wrong about the usual three turns', b.say); }
+        if (/^Now \{W\} faces right/.test(b.say) && (z !== 'UFR' || w !== 'R')) fail('corners: not tipped over', b.say);
+        if (/goes to the back/.test(b.say) && z2 !== 'UBR' || /round to the front-left/.test(b.say) && z2 !== 'UFL' || /back above its place/.test(b.say) && z2 !== 'UFR') fail('corners: wrong about where it goes', b.say);
+        if (/goes back together/.test(b.say) && !['DF', 'DR', 'DB', 'DL', 'DFL', 'DBL', 'DBR'].every(k => !k.includes('R') || C.at(next, k).join() === C.at(C.applyAll(st, x.moves.filter(m => m.kind === 'setup').map(m => m.m)), k).join())) fail('corners: bottom not back', b.say);
+      }
       if (g.id === 'corners' && !x.out) {
         const p = x.focus[0], up = ['UFR', 'UFL', 'UBL', 'UBR'].find(k => C.same(C.at(s, k), p)), held = C.same([3, s[22], s[13]], p);
         if (/you’re holding the cube the right way/.test(b.say) && !held) fail('corners: not held the right way', b.say);
@@ -59,7 +67,13 @@ for (let i = 0; i < N; i++) for (const route of ['daisy', 'direct', 'pairs']) fo
   });
   if (!C.isSolved(st)) fail('not solved', route);
 }
+// every exception that offers "Show me how" has to turn up in a stage of that name, quickly enough to find an example
+for (const id in Words.STAGES) Words.STAGES[id].snags.forEach(([name, , seen], i) => {
+  if (!seen) return; const route = Object.keys(Words.ROUTES).find(r => Words.ROUTES[r].stages.includes(id)); let n = 0;
+  while (++n < 600 && !Solver.solve(C.randomState().state, route, {}).stages.find(g => g.id === id).steps.some(x => seen.test(x.title) || seen.test(x.text || '') || seen.test(x.note || '')));
+  shown++; if (n >= 600) fail('no example found', id + ': ' + name);
+});
 const read = f => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'); if (/cube-coach-(\d+)/.exec(read('sw.js'))[1] !== /VERSION = (\d+)/.exec(read('js/app.js'))[1]) fail('version numbers differ', 'sw.js and js/app.js');
-if (N >= 100 && Object.keys(told).length < 12) fail('some stuck-piece explanations never came up', Object.keys(told));
+if (N >= 100 && Object.keys(told).length < 15) fail('some stuck-piece explanations never came up', Object.keys(told));
 if (long.length > 135) fail('too long to read at a glance', long);
-console.log(bad ? why : `${beats} beats checked over ${N} cubes, longest ${long.length} letters, ${Object.keys(seen).length} instructions used`, bad ? `${bad} failures` : '0 failures'); process.exitCode = bad ? 1 : 0;
+console.log(bad ? why : `${beats} beats checked over ${N} cubes, longest ${long.length} letters, ${Object.keys(seen).length} instructions used, ${shown} exceptions shown`, bad ? `${bad} failures` : '0 failures'); process.exitCode = bad ? 1 : 0;
